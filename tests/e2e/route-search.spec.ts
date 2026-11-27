@@ -13,6 +13,8 @@ const SUCCESS_RESPONSE = {
       priorityCondition: 'DIST_FIRST',
       lengthM: 1234.5,
       estTimeMin: 52.0,
+      ascentM: 152.4,
+      descentM: 38.6,
       edgeIds: ['3', '7'],
       geometry: {
         type: 'LineString',
@@ -28,6 +30,9 @@ const SUCCESS_RESPONSE = {
       priorityCondition: 'DIST_FIRST',
       lengthM: 860,
       estTimeMin: null,
+      // 고도 자료가 없는 후보. 0으로 채우지 않는다.
+      ascentM: null,
+      descentM: null,
       edgeIds: ['4'],
       geometry: {
         type: 'LineString',
@@ -87,13 +92,13 @@ test('노드 ID가 있으면 경로 탐색 API 결과를 카드로 보여주고 
     { method: 'POST', body: { mountainId: '1', startNodeId: '10', endNodeId: '20' } },
   ]);
   await expect(
-    page.getByText('2개 경로 후보 · 거리와 예상 시간은 서버 탐색 결과입니다.'),
+    page.getByText('2개 경로 후보 · 거리, 예상 시간, 누적 상승은 서버 탐색 결과입니다.'),
   ).toBeVisible();
   await expect(page.getByText('예시 데이터')).toHaveCount(0);
 
   const first = page.getByRole('article', { name: '경로 후보 1: 거리 우선 경로' });
   const firstMetrics = first.getByRole('definition');
-  await expect(firstMetrics).toHaveText(['1.23km', '52분', '정보 없음']);
+  await expect(firstMetrics).toHaveText(['1.23km', '52분', '152m']);
   await expect(first.getByText(/계단 \d+곳|시설 \d+곳/)).toHaveCount(0);
   await expect(first.getByRole('button', { name: '코스 편집' })).toHaveCount(0);
 
@@ -184,4 +189,95 @@ test('노드 ID가 하나라도 없으면 API를 호출하지 않고 기존 예�
     await expect(page.getByRole('article', { name: '예시 코스 1: 능선 조망 코스' })).toBeVisible();
   }
   expect(apiRequests).toEqual([]);
+});
+
+const GENTLE_SLOPE_CANDIDATE = {
+  rank: 2,
+  priorityCondition: 'GENTLE_SLOPE',
+  lengthM: 1580,
+  estTimeMin: 70,
+  ascentM: 98.6,
+  descentM: 21.2,
+  edgeIds: ['8', '9'],
+  geometry: {
+    type: 'LineString',
+    coordinates: [
+      [126.9518, 37.4602],
+      [126.9552, 37.4489],
+      [126.9644, 37.4447],
+    ],
+  },
+};
+
+test('선택한 탐색 기준을 서버 코드로 보내고 기준별 후보 이름을 보여준다', async ({ page }) => {
+  const requests = await mockRouteSearch(page, 200, {
+    ...SUCCESS_RESPONSE,
+    candidates: [SUCCESS_RESPONSE.candidates[0], GENTLE_SLOPE_CANDIDATE],
+  });
+  await page.goto(`${SEARCH_URL}&priorities=distance,gentle-slope`);
+
+  await expect(page.getByRole('article')).toHaveCount(2);
+  expect(requests).toEqual([
+    {
+      method: 'POST',
+      body: {
+        mountainId: '1',
+        startNodeId: '10',
+        endNodeId: '20',
+        priorityConditions: ['DIST_FIRST', 'GENTLE_SLOPE'],
+      },
+    },
+  ]);
+  await expect(page.getByRole('article', { name: '경로 후보 1: 거리 우선 경로' })).toBeVisible();
+  const gentle = page.getByRole('article', { name: '경로 후보 2: 완만한 경사 경로' });
+  await expect(gentle.getByText('완만한 경사', { exact: true })).toBeVisible();
+  await expect(gentle.getByRole('definition')).toHaveText(['1.58km', '1시간 10분', '99m']);
+  await expect(page.getByRole('note')).toHaveCount(0);
+});
+
+test('기준이 달라도 같은 경로라 후보가 합쳐지면 그 사실을 안내한다', async ({ page }) => {
+  const requests = await mockRouteSearch(page, 200, {
+    ...SUCCESS_RESPONSE,
+    candidates: [SUCCESS_RESPONSE.candidates[0]],
+  });
+  // 서버는 같은 경로를 앞 순위(거리 우선) 후보 하나로 합쳐 돌려준다.
+  await page.goto(`${SEARCH_URL}&priorities=distance,gentle-slope`);
+
+  await expect(page.getByRole('article')).toHaveCount(1);
+  expect(requests).toHaveLength(1);
+  await expect(page.getByRole('note')).toHaveText(
+    '완만한 경사 경로가 다른 후보와 같아 하나로 보여드려요.',
+  );
+});
+
+test('반영할 탐색 기준이 없으면 기준 없이 요청한다', async ({ page }) => {
+  const requests = await mockRouteSearch(page, 200, SUCCESS_RESPONSE);
+  await page.goto(`${SEARCH_URL}&priorities=unknown`);
+
+  await expect(page.getByRole('article')).toHaveCount(2);
+  expect(requests).toEqual([
+    { method: 'POST', body: { mountainId: '1', startNodeId: '10', endNodeId: '20' } },
+  ]);
+});
+
+test('완만한 경사만 고르면 그 기준만 보낸다', async ({ page }) => {
+  const requests = await mockRouteSearch(page, 200, {
+    ...SUCCESS_RESPONSE,
+    candidates: [{ ...GENTLE_SLOPE_CANDIDATE, rank: 1 }],
+  });
+  await page.goto(`${SEARCH_URL}&priorities=gentle-slope`);
+
+  await expect(page.getByRole('article', { name: '경로 후보 1: 완만한 경사 경로' })).toBeVisible();
+  expect(requests).toEqual([
+    {
+      method: 'POST',
+      body: {
+        mountainId: '1',
+        startNodeId: '10',
+        endNodeId: '20',
+        priorityConditions: ['GENTLE_SLOPE'],
+      },
+    },
+  ]);
+  await expect(page.getByRole('note')).toHaveCount(0);
 });

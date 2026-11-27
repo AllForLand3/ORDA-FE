@@ -10,7 +10,6 @@ import flagIcon from '@/assets/route/flag.svg';
 import selectedIcon from '@/assets/icons/selected.svg';
 import unSelectedIcon from '@/assets/icons/unselected.svg';
 import shortestIcon from '@/assets/route/shortest.svg';
-import stairIcon from '@/assets/route/stair.svg';
 
 import { getRouteSnapErrorMessage } from '../api/route-snap-errors';
 import { useRouteSetupState } from '../hooks/useRouteSetupState';
@@ -34,7 +33,7 @@ const LEVEL_ICONS = {
   intermediate: intermediateIcon,
   experienced: experiencedIcon,
 };
-const PRIORITY_ICONS = [shortestIcon, intermediateIcon, stairIcon];
+const PRIORITY_ICONS = [shortestIcon, intermediateIcon];
 
 function getRoleLabel(role: RoutePointRole) {
   return role === 'origin' ? '출발지' : '도착지';
@@ -556,7 +555,7 @@ export function RouteSetupFooter({ state }: RouteSetupFooterProps) {
             : !state.searchHref
               ? (blockedReason ?? '출발지와 도착지를 등산로 지점에 연결하면 탐색할 수 있어요.')
               : hasConditions
-                ? '현재는 거리 우선으로만 탐색해요. 수준·탐색 기준·비교 정보는 아직 반영되지 않아요.'
+                ? '수준, 비교 정보는 아직 탐색에 반영되지 않아요.'
                 : '탐색 기준과 비교 정보를 각각 하나 이상 선택해주세요.'}
         </span>
       ) : null}
