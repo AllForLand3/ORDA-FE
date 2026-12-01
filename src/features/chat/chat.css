@@ -1,8 +1,7 @@
 .chat-assistant {
   --chat-edge: 20px;
   --chat-launcher-size: 56px;
-  --chat-launcher-bottom: 88px;
-  --chat-launcher-top: calc(max(0.75rem, env(safe-area-inset-top, 0px)) + 18rem);
+  --chat-launcher-bottom: max(20px, env(safe-area-inset-bottom, 0px));
   --chat-gap: 12px;
 }
 
@@ -35,13 +34,7 @@
   outline-offset: 3px;
 }
 
-/* 지도 화면은 하단 패널 버튼과 겹치지 않게 오른쪽 지도 컨트롤 아래 빈 공간에 둔다. */
-body:has(.orda-map-layout) .chat-assistant__launcher {
-  top: var(--chat-launcher-top);
-  bottom: auto;
-}
-
-/* 화면을 가리지 않는 창. 말풍선 버튼 바로 위(지도 화면은 바로 아래)에 붙여 연다. */
+/* 화면을 가리지 않는 창. 말풍선 버튼 바로 위에 붙여 연다. */
 .chat-assistant__panel {
   --chat-panel-offset: calc(
     var(--chat-launcher-bottom) + var(--chat-launcher-size) + var(--chat-gap)
@@ -61,13 +54,6 @@ body:has(.orda-map-layout) .chat-assistant__launcher {
   box-shadow: 0 12px 40px rgb(16 28 23 / 22%);
   transform-origin: bottom right;
   animation: chat-assistant-open 0.18s ease-out;
-}
-
-body:has(.orda-map-layout) .chat-assistant__panel {
-  --chat-panel-offset: calc(var(--chat-launcher-top) + var(--chat-launcher-size) + var(--chat-gap));
-  top: var(--chat-panel-offset);
-  bottom: auto;
-  transform-origin: top right;
 }
 
 @keyframes chat-assistant-open {
