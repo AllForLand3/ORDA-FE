@@ -24,6 +24,7 @@ import {
   RouteSetupFooter,
   RouteSetupPanel,
   ROUTE_PLACE_MOCKS,
+  useRouteKeyPlaceLayer,
   useRouteMarkerLayer,
   useRouteSetupState,
 } from '@/features/route';
@@ -192,9 +193,14 @@ export function RouteSetupPage() {
     snapped,
   );
 
+  const keyPlaceLayer = useRouteKeyPlaceLayer(routePlaces);
+
   const serviceAreaLayer = useMountainServiceAreaLayer(serviceAreaQuery.data);
 
-  const layers = useMemo(() => [serviceAreaLayer, markerLayer], [markerLayer, serviceAreaLayer]);
+  const layers = useMemo(
+    () => [serviceAreaLayer, keyPlaceLayer, markerLayer],
+    [keyPlaceLayer, markerLayer, serviceAreaLayer],
+  );
 
   const serviceAreaStatus =
     !usesApiMountain || hasInvalidMountainId
