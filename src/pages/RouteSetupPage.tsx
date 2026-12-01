@@ -191,9 +191,10 @@ export function RouteSetupPage() {
     state.destination,
     state.pendingPlace,
     snapped,
+    state.searchRole,
   );
 
-  const keyPlaceLayer = useRouteKeyPlaceLayer(routePlaces);
+  const keyPlaceLayer = useRouteKeyPlaceLayer(routePlaces, state.origin?.id, state.destination?.id);
 
   const serviceAreaLayer = useMountainServiceAreaLayer(serviceAreaQuery.data);
 
@@ -303,6 +304,22 @@ export function RouteSetupPage() {
                   if (state.searchRole && state.isMapSelectionMode) {
                     state.setPendingCoordinate(state.searchRole, coordinate);
                   }
+                }}
+                onFeatureClick={(featureId) => {
+                  if (!canConfigure || state.step !== 'locations') return;
+
+                  const place = routePlaces.find((item) => item.id === featureId);
+                  if (!place) return;
+
+                  const role =
+                    state.searchRole ??
+                    (!state.origin ? 'origin' : !state.destination ? 'destination' : null);
+                  if (!role) return;
+
+                  const otherPlace = role === 'origin' ? state.destination : state.origin;
+                  if (otherPlace?.id === place.id) return;
+
+                  state.selectKeyPlace(place, role);
                 }}
                 onControllerChange={setMapController}
                 targetRef={mapContainerRef}

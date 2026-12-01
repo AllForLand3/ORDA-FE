@@ -65,7 +65,11 @@ function getLabeledStyle(placeName: string) {
 }
 
 /** 선택한 산의 출발·도착 후보를 지도에 기본 마커로 표시한다. */
-export function useRouteKeyPlaceLayer(places: readonly RoutePlace[]) {
+export function useRouteKeyPlaceLayer(
+  places: readonly RoutePlace[],
+  originPlaceId?: string,
+  destinationPlaceId?: string,
+) {
   const { layer, source } = useMemo(() => {
     const source = new VectorSource();
     const layer = new VectorLayer({
@@ -73,6 +77,7 @@ export function useRouteKeyPlaceLayer(places: readonly RoutePlace[]) {
       zIndex: KEY_PLACE_LAYER_Z_INDEX,
     });
     layer.set('name', 'route-setup-key-places');
+    layer.set('clickable', true);
     return { layer, source };
   }, []);
 
@@ -80,12 +85,14 @@ export function useRouteKeyPlaceLayer(places: readonly RoutePlace[]) {
     source.clear(true);
 
     for (const place of places) {
+      // 선택 지점은 상위 markerLayer가 출발/도착 이름표와 함께 표시하므로 기본 핀을 겹쳐 그리지 않는다.
+      if (place.id === originPlaceId || place.id === destinationPlaceId) continue;
       if (place.source !== 'key-place' || !isValidLonLat(place.coordinates)) continue;
 
       const feature = new Feature({
         geometry: new Point(fromLonLat([...place.coordinates], MAP_PROJECTION)),
       });
-      feature.setId(`key-place:${place.id}`);
+      feature.setId(place.id);
       feature.set('kind', 'route-key-place');
       feature.set('placeName', place.name);
       feature.setStyle((_feature, resolution) =>
@@ -95,7 +102,7 @@ export function useRouteKeyPlaceLayer(places: readonly RoutePlace[]) {
     }
 
     return () => source.clear(true);
-  }, [places, source]);
+  }, [destinationPlaceId, originPlaceId, places, source]);
 
   return layer;
 }

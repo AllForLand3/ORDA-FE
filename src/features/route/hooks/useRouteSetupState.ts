@@ -224,6 +224,19 @@ export function useRouteSetupState(places: readonly RoutePlace[] = ROUTE_PLACE_M
         next.set('pending', place.id);
         next.delete('mapSelect');
       }),
+    selectKeyPlace: (place: RoutePlace, role: RoutePointRole) => {
+      if (place.source !== 'key-place' || !place.nodeId) return;
+      const nodeId = place.nodeId;
+
+      update((next) => {
+        next.set(role, place.id);
+        next.set(NODE_PARAM[role], nodeId);
+        next.delete('pending');
+        next.delete('searchFor');
+        next.delete('q');
+        next.delete('mapSelect');
+      });
+    },
     confirmPlace: () => {
       // 산별 주요 지점은 API가 검증한 노드를 그대로 사용하고, 지도·예시 장소만 스냅 결과를 쓴다.
       if (!pendingPlace || !searchRole) return;
