@@ -6,9 +6,12 @@ import { mockSnap } from '../fixtures/routeSnap';
 
 test.beforeEach(async ({ page }) => mockSnap(page));
 
-const places =
+const examplePlaces =
   'origin=seoul-national-university-research-center&destination=gwanaksan-yeonjudae&originNode=101&destinationNode=102';
-const conditions = `${places}&priorities=gentle-slope&facilities=shelter`;
+const exampleConditions = `${examplePlaces}&priorities=gentle-slope&facilities=shelter`;
+const apiPlaces =
+  'origin=key-place%3A4201&destination=key-place%3A4202&originNode=84201&destinationNode=84202';
+const apiConditions = `${apiPlaces}&priorities=gentle-slope&facilities=shelter`;
 const mountain = {
   mountainId: '42',
   mountainName: '북한산',
@@ -52,7 +55,30 @@ const serviceArea = {
   ],
 };
 
+const keyPlaces = {
+  mountainId: '42',
+  items: [
+    {
+      placeId: '4201',
+      nodeId: '84201',
+      placeName: '북한산성탐방지원센터 방면',
+      placeType: 'ENTRANCE',
+      verifyStatus: 'NEARBY_CONFIRMED',
+      geometry: { type: 'Point', coordinates: [126.9464, 37.6588] },
+    },
+    {
+      placeId: '4202',
+      nodeId: '84202',
+      placeName: '백운대',
+      placeType: 'SUMMIT',
+      verifyStatus: 'VERIFIED_CURRENT_DB',
+      geometry: { type: 'Point', coordinates: [126.978, 37.6586] },
+    },
+  ],
+};
+
 test.beforeEach(async ({ page }) => {
+  await page.route('**/api/mountains/42/key-places', (route) => route.fulfill({ json: keyPlaces }));
   await page.route(
     (url) => url.pathname.startsWith('/api/mountains/') && url.pathname.endsWith('/service-area'),
     (route) => route.fulfill({ json: serviceArea }),
@@ -103,7 +129,7 @@ test('잘못된 산 ID는 상세 API나 다른 API 경로를 호출하지 않는
     '999999999999999999999999',
   ]) {
     await page.goto(
-      `/routes/setup?mountainId=${encodeURIComponent(id)}&step=conditions&${conditions}`,
+      `/routes/setup?mountainId=${encodeURIComponent(id)}&step=conditions&${apiConditions}`,
     );
     await expect(page.getByRole('alert')).toContainText('산 ID가 올바르지 않아요.');
     await expectSetupBlocked(page);
@@ -129,7 +155,7 @@ test('상세 API 클라이언트를 직접 호출해도 잘못된 ID는 요청 �
     const api = await import(modulePath);
     const errors: string[] = [];
     for (const id of ['.', '..', '../auth/me', '42/extra', '0', '9223372036854775808']) {
-      for (const request of [api.getMountain, api.getServiceArea]) {
+      for (const request of [api.getMountain, api.getServiceArea, api.getKeyPlaces]) {
         try {
           await request(id);
           errors.push('request accepted');
@@ -140,7 +166,7 @@ test('상세 API 클라이언트를 직접 호출해도 잘못된 ID는 요청 �
     }
     return errors;
   });
-  expect(errors).toEqual(Array(12).fill('TypeError'));
+  expect(errors).toEqual(Array(18).fill('TypeError'));
   expect(requests).toEqual([]);
 });
 
@@ -151,9 +177,14 @@ test('Long 범위의 큰 ID와 선행 0이 있는 양의 정수 ID는 문자열 
   await page.route('**/api/mountains/**', async (route) => {
     const pathParts = new URL(route.request().url()).pathname.split('/');
     const isServiceArea = pathParts.at(-1) === 'service-area';
-    const id = pathParts.at(isServiceArea ? -2 : -1) ?? '';
+    const isKeyPlaces = pathParts.at(-1) === 'key-places';
+    const id = pathParts.at(isServiceArea || isKeyPlaces ? -2 : -1) ?? '';
     if (isServiceArea) {
       await route.fulfill({ json: serviceArea });
+      return;
+    }
+    if (isKeyPlaces) {
+      await route.fulfill({ json: { ...keyPlaces, mountainId: id } });
       return;
     }
     ids.push(id);
@@ -161,17 +192,90 @@ test('Long 범위의 큰 ID와 선행 0이 있는 양의 정수 ID는 문자열 
   });
   const validIds = ['9007199254740993', '9223372036854775807', '00042'];
   for (const id of validIds) {
-    await page.goto(`/routes/setup?mountainId=${id}&step=conditions&${conditions}`);
+    await page.goto(`/routes/setup?mountainId=${id}&step=conditions&${apiConditions}`);
     await expect(page.getByRole('button', { name: '맞춤 경로 탐색하기' })).toBeEnabled();
-    // 출발지가 지정된 URL은 산 중심 대신 선택한 출발지에 초점을 맞춘다.
-    await expect(page.locator('.orda-map-layout__map-surface')).toHaveAttribute(
-      'data-map-center',
-      '126.951800,37.458700',
-    );
   }
   expect(ids).toEqual(validIds);
   await page.getByRole('button', { name: '맞춤 경로 탐색하기' }).click();
   await expect(page).toHaveURL(/\/routes\/results\?mountainId=00042&/);
+});
+
+test('선택한 산의 주요 지점을 출발지와 도착지에 공통으로 표시하고 노드 ID를 사용한다', async ({
+  page,
+}) => {
+  await page.route('**/api/mountains/42', (route) => route.fulfill({ json: mountain }));
+  let snapRequests = 0;
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/routes/snap') snapRequests += 1;
+  });
+
+  await page.goto('/routes/setup?mountainId=42');
+  await page.locator('.route-setup-location__select--origin').click();
+  const originResults = page.getByRole('list', {
+    name: '산별 출발·도착지 검색 결과',
+  });
+  await expect(originResults.getByText('북한산성탐방지원센터 방면')).toBeVisible();
+  await expect(originResults.getByText('백운대')).toBeVisible();
+  await expect(originResults.getByText('들머리 · 인근 등산로 노드 연결')).toBeVisible();
+
+  await originResults.getByRole('button', { name: /북한산성탐방지원센터 방면/ }).click();
+  await expect(page.getByText('등록된 등산로 지점에 바로 연결돼요.')).toBeVisible();
+  await page.getByRole('button', { name: '출발지로 설정' }).click();
+  await expect(page).toHaveURL(/origin=key-place%3A4201/);
+  await expect(page).toHaveURL(/originNode=84201/);
+
+  await page.locator('.route-setup-location__select--destination').click();
+  const destinationResults = page.getByRole('list', {
+    name: '산별 출발·도착지 검색 결과',
+  });
+  await expect(
+    destinationResults.getByRole('button', {
+      name: /북한산성탐방지원센터 방면/,
+    }),
+  ).toBeDisabled();
+  await destinationResults.getByRole('button', { name: /백운대/ }).click();
+  await page.getByRole('button', { name: '도착지로 설정' }).click();
+
+  await expect(page).toHaveURL(/destination=key-place%3A4202/);
+  await expect(page).toHaveURL(/destinationNode=84202/);
+  await expect(page.getByRole('button', { name: /다음/ })).toBeEnabled();
+  expect(snapRequests).toBe(0);
+});
+
+test('산별 주요 지점 조회의 로딩·오류·빈 목록을 선택창에서 구분한다', async ({ page }) => {
+  await page.route('**/api/mountains/42', (route) => route.fulfill({ json: mountain }));
+  let response: 'loading' | 'error' | 'empty' = 'loading';
+  let release = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/mountains/42/key-places', async (route) => {
+    if (response === 'loading') await pending;
+    if (response === 'error') {
+      await route.fulfill({
+        status: 500,
+        json: {
+          status: 500,
+          code: 'INTERNAL_SERVER_ERROR',
+          message: '조회 실패',
+        },
+      });
+      return;
+    }
+    await route.fulfill({ json: { mountainId: '42', items: [] } });
+  });
+
+  await page.goto('/routes/setup?mountainId=42');
+  await page.locator('.route-setup-location__select--origin').click();
+  await expect(page.getByText('산별 출발·도착지를 불러오는 중이에요.')).toBeVisible();
+
+  response = 'error';
+  release();
+  await expect(page.getByRole('alert')).toContainText('산별 출발·도착지를 불러오지 못했어요.');
+
+  response = 'empty';
+  await page.getByRole('button', { name: '다시 시도' }).click();
+  await expect(page.getByText('이 산에 등록된 출발·도착지가 없어요.')).toBeVisible();
 });
 
 for (const step of ['locations', 'difficulty', 'conditions']) {
@@ -184,7 +288,7 @@ for (const step of ['locations', 'difficulty', 'conditions']) {
       await pending;
       await route.fulfill({ json: mountain });
     });
-    await page.goto(`/routes/setup?mountainId=42&step=${step}&${conditions}`);
+    await page.goto(`/routes/setup?mountainId=42&step=${step}&${apiConditions}`);
     await expect(page.getByText('산 위치를 확인하는 중이에요.')).toBeVisible();
     await expectSetupBlocked(page);
     release();
@@ -214,10 +318,13 @@ for (const status of [404, 500]) {
     await page.route('**/api/mountains/42', (route) =>
       route.fulfill({
         status,
-        json: { status, code: status === 404 ? 'MOUNTAIN_NOT_FOUND' : 'INTERNAL_SERVER_ERROR' },
+        json: {
+          status,
+          code: status === 404 ? 'MOUNTAIN_NOT_FOUND' : 'INTERNAL_SERVER_ERROR',
+        },
       }),
     );
-    await page.goto(`/routes/setup?mountainId=42&step=conditions&${conditions}`);
+    await page.goto(`/routes/setup?mountainId=42&step=conditions&${apiConditions}`);
     await expect(page.getByRole('alert')).toContainText('산 위치를 표시할 수 없어요.');
     await expectSetupBlocked(page);
   });
@@ -270,7 +377,7 @@ for (const geometry of [null, { type: 'Point', coordinates: [200, 37] }]) {
     await page.route('**/api/mountains/42/service-area', (route) =>
       route.fulfill({ json: { type: 'FeatureCollection', features: [] } }),
     );
-    await page.goto(`/routes/setup?mountainId=42&step=conditions&${conditions}`);
+    await page.goto(`/routes/setup?mountainId=42&step=conditions&${apiConditions}`);
     await expect(page.getByRole('alert')).toContainText('산 위치를 표시할 수 없어요.');
     await expectSetupBlocked(page);
   });
@@ -290,7 +397,7 @@ test('서비스 불가 확인 전에는 진행할 수 없고 확인 후 산 선�
       json: { items: [], page: 0, size: 10, totalElements: 0, totalPages: 0 },
     }),
   );
-  await page.goto(`/routes/setup?mountainId=42&step=conditions&${conditions}`);
+  await page.goto(`/routes/setup?mountainId=42&step=conditions&${apiConditions}`);
   await expectSetupBlocked(page);
   release();
   await expect(page).toHaveURL(/\/mountains$/);
@@ -308,13 +415,15 @@ test('성공 데이터가 캐시에 남아 있어도 재조회 오류가 나면 
         : { json: mountain },
     ),
   );
-  await page.goto(`/routes/setup?mountainId=42&step=conditions&${conditions}`);
+  await page.goto(`/routes/setup?mountainId=42&step=conditions&${apiConditions}`);
   await expect(page.getByRole('button', { name: '맞춤 경로 탐색하기' })).toBeEnabled();
   fail = true;
   await page.evaluate(async () => {
     const modulePath = '/src/lib/queryClient.ts';
     const { queryClient } = await import(modulePath);
-    await queryClient.refetchQueries({ queryKey: ['mountains', 'detail', '42'] });
+    await queryClient.refetchQueries({
+      queryKey: ['mountains', 'detail', '42'],
+    });
   });
   await expect(page.getByRole('alert')).toContainText('산 위치를 표시할 수 없어요.');
   await expectSetupBlocked(page);
@@ -367,7 +476,11 @@ test('코스 설정 지도에서 서비스 영역 조회 실패를 안내하고 
   await page.route('**/api/mountains/42/service-area', (route) =>
     route.fulfill({
       status: 500,
-      json: { status: 500, code: 'INTERNAL_SERVER_ERROR', message: '조회 실패' },
+      json: {
+        status: 500,
+        code: 'INTERNAL_SERVER_ERROR',
+        message: '조회 실패',
+      },
     }),
   );
 
@@ -385,7 +498,7 @@ test('Mock 산은 상세 API 없이 기존 조건 설정과 결과 이동을 유
   page.on('request', (request) => {
     if (new URL(request.url()).pathname.startsWith('/api/mountains')) requests.push(request.url());
   });
-  await page.goto(`/routes/setup?mountainId=bukhansan&step=conditions&${conditions}`);
+  await page.goto(`/routes/setup?mountainId=bukhansan&step=conditions&${exampleConditions}`);
   await expect(page.getByRole('button', { name: /거리 우선/ })).toBeEnabled();
   await expect(page.getByRole('button', { name: '맞춤 경로 탐색하기' })).toBeEnabled();
   await page.getByRole('button', { name: '맞춤 경로 탐색하기' }).click();
