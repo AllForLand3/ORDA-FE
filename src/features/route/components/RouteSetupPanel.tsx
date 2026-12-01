@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/ui/Button';
@@ -168,9 +169,18 @@ export function RouteSetupPanel({
   selectedMountainName,
   onRetryPlaceOptions,
 }: RouteSetupPanelProps) {
+  const [searchInput, setSearchInput] = useState(state.query);
+  const isComposingQuery = useRef(false);
+
+  useEffect(() => {
+    if (!isComposingQuery.current) {
+      setSearchInput(state.query);
+    }
+  }, [state.query]);
+
   const chosenIds = new Set([state.origin?.id, state.destination?.id].filter(Boolean));
   const results = state.places.filter((place) => {
-    const query = state.query.trim().toLocaleLowerCase();
+    const query = searchInput.trim().toLocaleLowerCase();
     return !query || `${place.name} ${place.address}`.toLocaleLowerCase().includes(query);
   });
 
@@ -309,10 +319,25 @@ export function RouteSetupPanel({
                               autoComplete="off"
                               hideLabel
                               label={`${getRoleLabel(role)} 검색`}
-                              onChange={(event) => state.setQuery(event.target.value)}
+                              onChange={(event) => {
+                                const value = event.target.value;
+                                setSearchInput(value);
+                                if (!isComposingQuery.current) {
+                                  state.setQuery(value);
+                                }
+                              }}
+                              onCompositionEnd={(event) => {
+                                isComposingQuery.current = false;
+                                const value = event.currentTarget.value;
+                                setSearchInput(value);
+                                state.setQuery(value);
+                              }}
+                              onCompositionStart={() => {
+                                isComposingQuery.current = true;
+                              }}
                               placeholder={`${selectedMountainName ?? '산'} ${getRoleLabel(role)} 검색`}
                               type="search"
-                              value={state.query}
+                              value={searchInput}
                               variant="search"
                             />
                             <Button
