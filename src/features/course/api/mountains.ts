@@ -8,6 +8,7 @@ import type {
   PageResponse,
   ServiceAreaFeatureCollection,
 } from '../types/mountain';
+import type { KeyPlaceListResponse } from '../types/key-place';
 
 export async function getMountains(
   params: MountainSearchParams = {},
@@ -38,6 +39,14 @@ export async function getMountain(mountainId: string): Promise<MountainDetail> {
 export async function getServiceArea(mountainId: string): Promise<ServiceAreaFeatureCollection> {
   const response = await apiClient.get<ServiceAreaFeatureCollection>(
     `${getMountainPath(mountainId)}/service-area`,
+  );
+
+  return response.data;
+}
+
+export async function getKeyPlaces(mountainId: string): Promise<KeyPlaceListResponse> {
+  const response = await apiClient.get<KeyPlaceListResponse>(
+    `${getMountainPath(mountainId)}/key-places`,
   );
 
   return response.data;

@@ -29,7 +29,10 @@ function readTokenList<T extends string>(value: string | null, allowed: readonly
   return (value ?? '').split(',').filter((token): token is T => valid.has(token as T));
 }
 
-const NODE_PARAM = { origin: 'originNode', destination: 'destinationNode' } as const;
+const NODE_PARAM = {
+  origin: 'originNode',
+  destination: 'destinationNode',
+} as const;
 
 function readNodeId(value: string | null) {
   const trimmed = value?.trim();
@@ -45,9 +48,9 @@ function resolveRouteMountainId(value: string | null) {
   return isValidMountainId(value) ? value : null;
 }
 
-function getPlace(id: string | null): RoutePlace | null {
-  const mock = ROUTE_PLACE_MOCKS.find((place) => place.id === id);
-  if (mock) return mock;
+function getPlace(id: string | null, places: readonly RoutePlace[]): RoutePlace | null {
+  const knownPlace = places.find((place) => place.id === id);
+  if (knownPlace) return knownPlace;
   if (!id?.startsWith('map:')) return null;
 
   const [longitude, latitude] = id.slice(4).split(',').map(Number);
@@ -71,7 +74,7 @@ function getPlace(id: string | null): RoutePlace | null {
   };
 }
 
-export function useRouteSetupState() {
+export function useRouteSetupState(places: readonly RoutePlace[] = ROUTE_PLACE_MOCKS) {
   const [params, setParams] = useSearchParams();
   const stepParam = params.get('step');
   const step: RouteSetupStep =
@@ -79,20 +82,26 @@ export function useRouteSetupState() {
   const originId = params.get('origin');
   const destinationId = params.get('destination');
   const pendingId = params.get('pending');
-  const origin = useMemo(() => getPlace(originId), [originId]);
-  const destination = useMemo(() => getPlace(destinationId), [destinationId]);
-  const pendingPlace = useMemo(() => getPlace(pendingId), [pendingId]);
+  const origin = useMemo(() => getPlace(originId, places), [originId, places]);
+  const destination = useMemo(() => getPlace(destinationId, places), [destinationId, places]);
+  const pendingPlace = useMemo(() => getPlace(pendingId, places), [pendingId, places]);
   // 확정한 장소에 연결된 등산로 노드 ID다. 장소 없이 남은 노드 ID는 쓰지 않는다.
   const originNodeId = origin ? readNodeId(params.get(NODE_PARAM.origin)) : null;
   const destinationNodeId = destination ? readNodeId(params.get(NODE_PARAM.destination)) : null;
   const mountainId = resolveRouteMountainId(params.get('mountainId'));
-  const pendingSnap = useRouteSnap(mountainId, pendingPlace?.coordinates ?? null);
+  const pendingSnap = useRouteSnap(
+    mountainId,
+    pendingPlace && !pendingPlace.nodeId ? pendingPlace.coordinates : null,
+  );
   // 확정한 지점의 스냅 위치 표시용이다. 노드에 연결된 지점만 조회하고, 확인 단계와 같은 캐시를 써서
   // 새로고침했을 때만 다시 요청한다. 탐색에 쓰는 노드 ID는 URL 값이 기준이다.
-  const originSnap = useRouteSnap(mountainId, origin && originNodeId ? origin.coordinates : null);
+  const originSnap = useRouteSnap(
+    mountainId,
+    origin && originNodeId && !origin.nodeId ? origin.coordinates : null,
+  );
   const destinationSnap = useRouteSnap(
     mountainId,
-    destination && destinationNodeId ? destination.coordinates : null,
+    destination && destinationNodeId && !destination.nodeId ? destination.coordinates : null,
   );
   const isSameNode = Boolean(
     originNodeId && destinationNodeId && originNodeId === destinationNodeId,
@@ -164,6 +173,7 @@ export function useRouteSetupState() {
     difficulty,
     priorities,
     facilities,
+    places,
     // 두 지점이 모두 등산로 노드에 연결되고 서로 다른 노드일 때만 진행한다 (Backend ROUTE_SAME_POINT와 같은 기준).
     canContinueFromLocations: canSearch,
     canSearch,
@@ -214,10 +224,24 @@ export function useRouteSetupState() {
         next.set('pending', place.id);
         next.delete('mapSelect');
       }),
+    selectKeyPlace: (place: RoutePlace, role: RoutePointRole) => {
+      if (place.source !== 'key-place' || !place.nodeId) return;
+      const nodeId = place.nodeId;
+
+      update((next) => {
+        next.set(role, place.id);
+        next.set(NODE_PARAM[role], nodeId);
+        next.delete('pending');
+        next.delete('searchFor');
+        next.delete('q');
+        next.delete('mapSelect');
+      });
+    },
     confirmPlace: () => {
-      // 등산로 노드에 연결된(스냅 성공) 장소만 확정한다.
-      if (!pendingPlace || !searchRole || !pendingSnap.isSuccess) return;
-      const { nodeId } = pendingSnap.data;
+      // 산별 주요 지점은 API가 검증한 노드를 그대로 사용하고, 지도·예시 장소만 스냅 결과를 쓴다.
+      if (!pendingPlace || !searchRole) return;
+      const nodeId = pendingPlace.nodeId ?? pendingSnap.data?.nodeId;
+      if (!nodeId) return;
 
       update((next) => {
         next.set(searchRole, pendingPlace.id);

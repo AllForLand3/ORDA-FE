@@ -11,68 +11,95 @@ import {
   MountainHeader,
   isValidMountainCoordinate,
   isValidMountainId,
+  useKeyPlacesQuery,
   useMountainDetailQuery,
   useMountainServiceAreaLayer,
   useServiceAreaQuery,
 } from '@/features/course';
+import type { KeyPlaceItem } from '@/features/course';
 import { OpenLayersMap } from '@/features/map';
 import { RouteMapControls } from './RouteMapControls';
 import type { MapController } from '@/features/map';
 import {
   RouteSetupFooter,
   RouteSetupPanel,
+  ROUTE_PLACE_MOCKS,
+  useRouteKeyPlaceLayer,
   useRouteMarkerLayer,
   useRouteSetupState,
 } from '@/features/route';
+import type { RoutePlace } from '@/features/route';
 import '@/features/route/route-setup.css';
 
 import './route-setup.css';
+
+const KEY_PLACE_TYPE_LABELS: Record<string, string> = {
+  ENTRANCE: '들머리',
+  SUMMIT: '정상',
+  VIEW: '주요 목적지',
+  JUNCTION: '갈림길',
+  WATER: '계곡·수변 지점',
+};
+
+function toRoutePlace(item: KeyPlaceItem): RoutePlace | null {
+  if (
+    !item.placeId.trim() ||
+    !item.nodeId.trim() ||
+    !item.placeName.trim() ||
+    item.geometry?.type !== 'Point' ||
+    !isValidMountainCoordinate(item.geometry.coordinates)
+  ) {
+    return null;
+  }
+
+  const typeLabel = KEY_PLACE_TYPE_LABELS[item.placeType] ?? '주요 지점';
+  const connectionLabel =
+    item.verifyStatus === 'VERIFIED_CURRENT_DB' ? '등산로 위치 확인' : '인근 등산로 노드 연결';
+
+  return {
+    id: `key-place:${item.placeId}`,
+    name: item.placeName,
+    address: `${typeLabel} · ${connectionLabel}`,
+    coordinates: item.geometry.coordinates,
+    nodeId: item.nodeId,
+    source: 'key-place',
+  };
+}
 
 export function RouteSetupPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const mountainId = searchParams.get('mountainId');
-  const fallbackMountain = MOUNTAIN_MOCKS.find(
-    (mountain) => mountain.id === mountainId,
-  );
+  const fallbackMountain = MOUNTAIN_MOCKS.find((mountain) => mountain.id === mountainId);
   const usesApiMountain = mountainId !== null && !fallbackMountain;
-  const hasInvalidMountainId =
-    usesApiMountain && !isValidMountainId(mountainId);
+  const hasInvalidMountainId = usesApiMountain && !isValidMountainId(mountainId);
 
   const mountainDetailQuery = useMountainDetailQuery(
-    usesApiMountain && isValidMountainId(mountainId)
-      ? mountainId
-      : null,
+    usesApiMountain && isValidMountainId(mountainId) ? mountainId : null,
+  );
+
+  const keyPlacesQuery = useKeyPlacesQuery(
+    usesApiMountain && isValidMountainId(mountainId) ? mountainId : null,
   );
 
   const serviceAreaQuery = useServiceAreaQuery(
-    usesApiMountain && isValidMountainId(mountainId)
-      ? mountainId
-      : null,
+    usesApiMountain && isValidMountainId(mountainId) ? mountainId : null,
   );
 
-  const selectedMountainName =
-    mountainDetailQuery.data?.mountainName ?? fallbackMountain?.name;
+  const selectedMountainName = mountainDetailQuery.data?.mountainName ?? fallbackMountain?.name;
 
   const selectedMountainCoordinates =
-    mountainDetailQuery.data?.geometry?.coordinates ??
-    fallbackMountain?.coordinates;
+    mountainDetailQuery.data?.geometry?.coordinates ?? fallbackMountain?.coordinates;
 
   const needsServiceArea =
     mountainDetailQuery.isSuccess &&
     mountainDetailQuery.data.serviceAvailable === true &&
     selectedMountainCoordinates == null;
 
-  const serviceArea = useServiceAreaQuery(
-    needsServiceArea ? mountainId : null,
-  );
+  const serviceArea = useServiceAreaQuery(needsServiceArea ? mountainId : null);
 
   const areaExtent = useMemo(() => {
-    if (
-      !needsServiceArea ||
-      !serviceArea.isSuccess ||
-      !Array.isArray(serviceArea.data?.features)
-    )
+    if (!needsServiceArea || !serviceArea.isSuccess || !Array.isArray(serviceArea.data?.features))
       return;
 
     const bounds = createEmpty();
@@ -89,17 +116,8 @@ export function RouteSetupPage() {
       }
     }
 
-    if (!isEmpty(bounds))
-      return transformExtent(
-        bounds,
-        API_PROJECTION,
-        MAP_PROJECTION,
-      );
-  }, [
-    needsServiceArea,
-    serviceArea.data,
-    serviceArea.isSuccess,
-  ]);
+    if (!isEmpty(bounds)) return transformExtent(bounds, API_PROJECTION, MAP_PROJECTION);
+  }, [needsServiceArea, serviceArea.data, serviceArea.isSuccess]);
 
   const isMountainLocationPending =
     usesApiMountain &&
@@ -119,27 +137,37 @@ export function RouteSetupPage() {
     !usesApiMountain ||
     Boolean(
       mountainDetailQuery.isSuccess &&
-        !mountainDetailQuery.isFetching &&
-        !mountainDetailQuery.isError &&
-        mountainDetailQuery.data.serviceAvailable === true &&
-        (isValidMountainCoordinate(selectedMountainCoordinates) ||
-          areaExtent),
+      !mountainDetailQuery.isFetching &&
+      !mountainDetailQuery.isError &&
+      mountainDetailQuery.data.serviceAvailable === true &&
+      (isValidMountainCoordinate(selectedMountainCoordinates) || areaExtent),
     );
 
   const mapContainerRef = useRef<HTMLDivElement>(null);
+  const skipNextFocusedPlaceCenterRef = useRef(false);
 
-  const [mapController, setMapController] =
-    useState<MapController | null>(null);
+  const [mapController, setMapController] = useState<MapController | null>(null);
 
-  const state = useRouteSetupState();
+  const routePlaces = useMemo<readonly RoutePlace[]>(() => {
+    if (!usesApiMountain) return ROUTE_PLACE_MOCKS;
 
-  const {
-    originNodeId,
-    destinationNodeId,
-    originSnap,
-    destinationSnap,
-    pendingSnap,
-  } = state;
+    return (keyPlacesQuery.data?.items ?? []).flatMap((item) => {
+      const place = toRoutePlace(item);
+      return place ? [place] : [];
+    });
+  }, [keyPlacesQuery.data, usesApiMountain]);
+
+  const placeOptionsStatus = !usesApiMountain
+    ? 'ready'
+    : keyPlacesQuery.isPending || keyPlacesQuery.isFetching
+      ? 'loading'
+      : keyPlacesQuery.isError
+        ? 'error'
+        : 'ready';
+
+  const state = useRouteSetupState(routePlaces);
+
+  const { originNodeId, destinationNodeId, originSnap, destinationSnap, pendingSnap } = state;
 
   // 확정 지점은 URL의 노드 ID와 같은 스냅 결과일 때만 스냅 위치를 그린다.
   const snapped = useMemo(
@@ -150,20 +178,13 @@ export function RouteSetupPage() {
           : null,
 
       destination:
-        destinationSnap.data &&
-        destinationSnap.data.nodeId === destinationNodeId
+        destinationSnap.data && destinationSnap.data.nodeId === destinationNodeId
           ? destinationSnap.data.coordinates
           : null,
 
       pending: pendingSnap.data?.coordinates ?? null,
     }),
-    [
-      destinationNodeId,
-      destinationSnap.data,
-      originNodeId,
-      originSnap.data,
-      pendingSnap.data,
-    ],
+    [destinationNodeId, destinationSnap.data, originNodeId, originSnap.data, pendingSnap.data],
   );
 
   const markerLayer = useRouteMarkerLayer(
@@ -171,15 +192,16 @@ export function RouteSetupPage() {
     state.destination,
     state.pendingPlace,
     snapped,
+    state.searchRole,
   );
 
-  const serviceAreaLayer = useMountainServiceAreaLayer(
-    serviceAreaQuery.data,
-  );
+  const keyPlaceLayer = useRouteKeyPlaceLayer(routePlaces, state.origin?.id, state.destination?.id);
+
+  const serviceAreaLayer = useMountainServiceAreaLayer(serviceAreaQuery.data);
 
   const layers = useMemo(
-    () => [serviceAreaLayer, markerLayer],
-    [markerLayer, serviceAreaLayer],
+    () => [serviceAreaLayer, keyPlaceLayer, markerLayer],
+    [keyPlaceLayer, markerLayer, serviceAreaLayer],
   );
 
   const serviceAreaStatus =
@@ -203,15 +225,10 @@ export function RouteSetupPage() {
               }
             : null;
 
-  const focusedPlace =
-    state.pendingPlace ?? state.origin ?? state.destination;
+  const focusedPlace = state.pendingPlace ?? state.origin ?? state.destination;
 
   function goBack() {
-    if (
-      state.searchRole ||
-      state.pendingPlace ||
-      state.isMapSelectionMode
-    ) {
+    if (state.searchRole || state.pendingPlace || state.isMapSelectionMode) {
       state.closeSearch();
     } else if (state.step === 'conditions') {
       state.setStep('difficulty');
@@ -223,6 +240,11 @@ export function RouteSetupPage() {
   }
 
   useEffect(() => {
+    if (skipNextFocusedPlaceCenterRef.current) {
+      skipNextFocusedPlaceCenterRef.current = false;
+      return;
+    }
+
     if (focusedPlace) {
       mapController?.centerOn(focusedPlace.coordinates, 14);
     }
@@ -280,26 +302,34 @@ export function RouteSetupPage() {
             <>
               <OpenLayersMap
                 additionalLayers={layers}
-                initialCenter={
-                  areaExtent ? null : selectedMountainCoordinates
-                }
+                initialCenter={areaExtent ? null : selectedMountainCoordinates}
                 initialExtent={areaExtent}
                 onMapClick={(coordinate) => {
-                  if (
-                    !canConfigure ||
-                    state.step !== 'locations'
-                  )
-                    return;
+                  if (!canConfigure || state.step !== 'locations') return;
 
-                  if (
-                    state.searchRole &&
-                    state.isMapSelectionMode
-                  ) {
-                    state.setPendingCoordinate(
-                      state.searchRole,
-                      coordinate,
-                    );
+                  if (state.searchRole && state.isMapSelectionMode) {
+                    state.setPendingCoordinate(state.searchRole, coordinate);
                   }
+                }}
+                onFeatureClick={(featureId) => {
+                  if (!canConfigure || state.step !== 'locations') return;
+
+                  const place = routePlaces.find((item) => item.id === featureId);
+                  if (!place) return;
+
+                  const role =
+                    state.searchRole ??
+                    (!state.origin ? 'origin' : !state.destination ? 'destination' : null);
+                  if (!role) return;
+
+                  const otherPlace = role === 'origin' ? state.destination : state.origin;
+                  if (otherPlace?.id === place.id) return;
+
+                  skipNextFocusedPlaceCenterRef.current = Boolean(
+                    state.pendingPlace && place.source === 'key-place' && place.nodeId,
+                  );
+                  state.selectKeyPlace(place, role);
+                  mapController?.centerOn(place.coordinates, 14);
                 }}
                 onControllerChange={setMapController}
                 targetRef={mapContainerRef}
@@ -309,11 +339,7 @@ export function RouteSetupPage() {
                 <p
                   aria-live="polite"
                   className={`route-setup-map-note route-setup-map-note--${serviceAreaStatus.kind}`}
-                  role={
-                    serviceAreaStatus.kind === 'error'
-                      ? 'alert'
-                      : 'status'
-                  }
+                  role={serviceAreaStatus.kind === 'error' ? 'alert' : 'status'}
                 >
                   {serviceAreaStatus.message}
                 </p>
@@ -322,9 +348,7 @@ export function RouteSetupPage() {
           ) : (
             <div
               className="orda-map-layout__placeholder"
-              role={
-                isMountainLocationPending ? 'status' : 'alert'
-              }
+              role={isMountainLocationPending ? 'status' : 'alert'}
             >
               <strong>
                 {hasInvalidMountainId
@@ -335,8 +359,7 @@ export function RouteSetupPage() {
               </strong>
 
               <span>
-                {!isMountainLocationPending &&
-                hasMountainLocationError
+                {!isMountainLocationPending && hasMountainLocationError
                   ? '산 선택 화면으로 돌아가 다시 선택해 주세요.'
                   : '잠시만 기다려 주세요.'}
               </span>
@@ -344,10 +367,7 @@ export function RouteSetupPage() {
           )
         }
         mapControls={
-          <RouteMapControls
-            controller={mapController}
-            mountainName={selectedMountainName}
-          />
+          <RouteMapControls controller={mapController} mountainName={selectedMountainName} />
         }
         mapLabel="선택한 출발지·도착지와 연결된 등산로 지점을 표시하는 지도"
         mobilePanelSwipeToClose
@@ -357,7 +377,14 @@ export function RouteSetupPage() {
             className="route-setup-gate"
             disabled={!canConfigure}
           >
-            <RouteSetupPanel state={state} />
+            <RouteSetupPanel
+              onRetryPlaceOptions={() => {
+                void keyPlacesQuery.refetch();
+              }}
+              placeOptionsStatus={placeOptionsStatus}
+              selectedMountainName={selectedMountainName}
+              state={state}
+            />
           </fieldset>
         }
         panelFooter={

@@ -64,9 +64,10 @@ export function RouteResultsPage() {
 /** 실제 탐색 결과 화면. 후보 선형, 후보별 주변 시설 수·목록, 시설 위치 지도를 조합한다. */
 function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
+  const panelSurfaceRef = useRef<HTMLElement>(null);
   const [controller, setController] = useState<MapController | null>(null);
   const state = useRouteSearchResultsState(request);
-  const candidateLayer = useRouteCandidateLayer(
+  const { layer: candidateLayer, selectedExtent } = useRouteCandidateLayer(
     state.candidates,
     state.selectedCandidate?.rank ?? null,
   );
@@ -87,7 +88,13 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
     nearbyCandidates.map(({ id }) => {
       const query = nearby.get(id);
       const summary = query?.isSuccess ? query.data : undefined;
-      return [id, { stairs: summary?.stairs ?? null, facilities: summary?.facilities ?? null }];
+      return [
+        id,
+        {
+          stairs: summary?.stairs ?? null,
+          facilities: summary?.facilities ?? null,
+        },
+      ];
     }),
   );
   const selected = state.selectedCandidate;
@@ -129,6 +136,8 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
         mapContent={
           <OpenLayersMap
             additionalLayers={layers}
+            fitObstructionRef={panelSurfaceRef}
+            initialExtent={selectedExtent}
             onControllerChange={setController}
             onFeatureClick={selectPlaceKey}
             targetRef={mapContainerRef}
@@ -156,6 +165,7 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
         panelLabel="경로 탐색 결과"
         panelCloseText="접기"
         panelSize="expanded"
+        panelSurfaceRef={panelSurfaceRef}
       />
     </div>
   );
