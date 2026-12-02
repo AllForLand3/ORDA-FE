@@ -144,6 +144,7 @@ export function RouteSetupPage() {
     );
 
   const mapContainerRef = useRef<HTMLDivElement>(null);
+  const skipNextFocusedPlaceCenterRef = useRef(false);
 
   const [mapController, setMapController] = useState<MapController | null>(null);
 
@@ -239,6 +240,11 @@ export function RouteSetupPage() {
   }
 
   useEffect(() => {
+    if (skipNextFocusedPlaceCenterRef.current) {
+      skipNextFocusedPlaceCenterRef.current = false;
+      return;
+    }
+
     if (focusedPlace) {
       mapController?.centerOn(focusedPlace.coordinates, 14);
     }
@@ -319,6 +325,9 @@ export function RouteSetupPage() {
                   const otherPlace = role === 'origin' ? state.destination : state.origin;
                   if (otherPlace?.id === place.id) return;
 
+                  skipNextFocusedPlaceCenterRef.current = Boolean(
+                    state.pendingPlace && place.source === 'key-place' && place.nodeId,
+                  );
                   state.selectKeyPlace(place, role);
                   mapController?.centerOn(place.coordinates, 14);
                 }}
