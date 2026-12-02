@@ -1,10 +1,18 @@
 import { useEffect, useMemo } from 'react';
 
+import Feature from 'ol/Feature.js';
 import GeoJSON from 'ol/format/GeoJSON.js';
+import Point from 'ol/geom/Point.js';
 import VectorLayer from 'ol/layer/Vector.js';
+import { boundingExtent } from 'ol/extent.js';
+import type { Extent } from 'ol/extent.js';
+import { transform } from 'ol/proj.js';
 import VectorSource from 'ol/source/Vector.js';
+import CircleStyle from 'ol/style/Circle.js';
+import Fill from 'ol/style/Fill.js';
 import Stroke from 'ol/style/Stroke.js';
 import Style from 'ol/style/Style.js';
+import Text from 'ol/style/Text.js';
 
 import { API_PROJECTION, MAP_PROJECTION } from '@/lib/projection';
 
@@ -19,6 +27,35 @@ const SELECTED_CANDIDATE_STYLES = [
   new Style({ stroke: new Stroke({ color: '#ffffff', width: 9 }), zIndex: 2 }),
   new Style({ stroke: new Stroke({ color: '#008f68', width: 5 }), zIndex: 3 }),
 ];
+
+const ENDPOINT_STYLES = {
+  origin: new Style({
+    image: new CircleStyle({
+      radius: 13,
+      fill: new Fill({ color: '#075c47' }),
+      stroke: new Stroke({ color: '#ffffff', width: 3 }),
+    }),
+    text: new Text({
+      text: '출',
+      font: '700 12px Pretendard, sans-serif',
+      fill: new Fill({ color: '#ffffff' }),
+    }),
+    zIndex: 10,
+  }),
+  destination: new Style({
+    image: new CircleStyle({
+      radius: 13,
+      fill: new Fill({ color: '#e4573d' }),
+      stroke: new Stroke({ color: '#ffffff', width: 3 }),
+    }),
+    text: new Text({
+      text: '도',
+      font: '700 12px Pretendard, sans-serif',
+      fill: new Fill({ color: '#ffffff' }),
+    }),
+    zIndex: 10,
+  }),
+} as const;
 
 function isValidLineString(candidate: RouteSearchCandidate) {
   const { geometry } = candidate;
@@ -50,6 +87,23 @@ export function useRouteCandidateLayer(
     return { layer, source };
   }, []);
 
+  const selectedCandidate = useMemo(
+    () =>
+      candidates.find(
+        (candidate) => candidate.rank === selectedRank && isValidLineString(candidate),
+      ),
+    [candidates, selectedRank],
+  );
+  const selectedExtent = useMemo<Extent | undefined>(() => {
+    if (!selectedCandidate) return undefined;
+
+    return boundingExtent(
+      selectedCandidate.geometry.coordinates.map((coordinate) =>
+        transform(coordinate, API_PROJECTION, MAP_PROJECTION),
+      ),
+    );
+  }, [selectedCandidate]);
+
   useEffect(() => {
     source.clear(true);
 
@@ -75,8 +129,29 @@ export function useRouteCandidateLayer(
     }
     source.addFeatures(features);
 
-    return () => source.clear(true);
-  }, [candidates, selectedRank, source]);
+    if (selectedCandidate) {
+      const coordinates = selectedCandidate.geometry.coordinates;
+      const endpoints = [
+        { role: 'origin', coordinate: coordinates[0] },
+        {
+          role: 'destination',
+          coordinate: coordinates[coordinates.length - 1],
+        },
+      ] as const;
 
-  return layer;
+      for (const { role, coordinate } of endpoints) {
+        const feature = new Feature({
+          geometry: new Point(transform(coordinate, API_PROJECTION, MAP_PROJECTION)),
+        });
+        feature.setId(`route-${role}:${selectedCandidate.rank}`);
+        feature.set('role', role);
+        feature.setStyle(ENDPOINT_STYLES[role]);
+        source.addFeature(feature);
+      }
+    }
+
+    return () => source.clear(true);
+  }, [candidates, selectedCandidate, selectedRank, source]);
+
+  return { layer, selectedExtent };
 }
