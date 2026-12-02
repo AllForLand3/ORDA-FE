@@ -320,6 +320,7 @@ export function RouteSetupPage() {
                   if (otherPlace?.id === place.id) return;
 
                   state.selectKeyPlace(place, role);
+                  mapController?.centerOn(place.coordinates, 14);
                 }}
                 onControllerChange={setMapController}
                 targetRef={mapContainerRef}
