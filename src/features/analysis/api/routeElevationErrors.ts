@@ -50,6 +50,15 @@ export function getRouteElevationProblem(error: unknown): RouteElevationProblem 
     };
   }
 
+  if (code === 'PAYLOAD_TOO_LARGE') {
+    return {
+      title: '경로 데이터가 너무 커서 분석할 수 없어요',
+      description: '다른 경로 후보를 선택해주세요.',
+      retryable: false,
+      kind: 'error',
+    };
+  }
+
   if (code === 'INVALID_COURSE_GEOMETRY' || code === 'COURSE_OUTSIDE_SERVICE_AREA') {
     return {
       title: '이 경로를 분석할 수 없어요',

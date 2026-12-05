@@ -626,6 +626,46 @@ for (const scenario of [
   });
 }
 
+test('본문 크기 초과를 안내하고 다른 후보의 고도 분석은 정상 표시한다', async ({ page }) => {
+  const requests = await installElevationMock(page, async (route, request) => {
+    const first = JSON.stringify(request.geometry) === JSON.stringify(FIRST_GEOMETRY);
+
+    if (first) {
+      await route.fulfill({
+        status: 413,
+        json: {
+          status: 413,
+          code: 'PAYLOAD_TOO_LARGE',
+          message: '요청 본문이 너무 큽니다.',
+        },
+      });
+      return;
+    }
+
+    await route.fulfill({ json: SECOND_PROFILE });
+  });
+
+  await page.goto(SEARCH_URL);
+  await openTerrain(page);
+
+  const alert = terrainPanel(page).getByRole('alert');
+
+  await expect(alert).toContainText('경로 데이터가 너무 커서 분석할 수 없어요');
+  await expect(alert).toContainText('다른 경로 후보를 선택해주세요.');
+  await expect(completedResult(page)).toHaveCount(0);
+  await expect(page.locator('.elevation-profile__chart')).toHaveCount(0);
+  await expect(terrainPanel(page).getByRole('button', { name: '다시 시도' })).toHaveCount(0);
+  expect(requests).toHaveLength(1);
+
+  await selectCandidate(page, 2);
+  await waitForChart(page);
+
+  await expect(terrainPanel(page).getByRole('alert')).toHaveCount(0);
+  await expect(metrics(page)).toHaveText(['75 m', '15 m', '0 m', '215 m', '200 m']);
+  expect(requests).toHaveLength(2);
+  expect(requests[1].geometry).toEqual(SECOND_GEOMETRY);
+});
+
 test('서버 오류를 안내하고 수동 재시도로 복구한다', async ({ page }) => {
   const requests = await installElevationMock(page, async (route, _request, attempt) => {
     if (attempt === 1) {
