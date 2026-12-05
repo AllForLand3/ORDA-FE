@@ -1,6 +1,7 @@
 export { RouteSetupFooter, RouteSetupPanel } from './components/RouteSetupPanel';
 export type { RouteSetupPanelProps, RouteSetupFooterProps } from './components/RouteSetupPanel';
 export { useRouteMarkerLayer } from './hooks/useRouteMarkerLayer';
+export { useRouteKeyPlaceLayer } from './hooks/useRouteKeyPlaceLayer';
 export type { RouteSnappedPositions } from './hooks/useRouteMarkerLayer';
 export { useRouteSnap } from './hooks/useRouteSnap';
 export { snapRoutePoint } from './api/snapRoutePoint';

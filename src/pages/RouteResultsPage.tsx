@@ -16,6 +16,7 @@ import type { NearbyPlace } from '@/features/analysis';
 import { useAuth } from '@/features/auth';
 import { MountainHeader } from '@/features/course';
 import { MapControls, OpenLayersMap } from '@/features/map';
+import { RouteMapControls } from './RouteMapControls';
 import type { MapController } from '@/features/map';
 import type { RouteCandidateNearbyCounts, RouteSearchRequest } from '@/features/route';
 import {
@@ -63,10 +64,10 @@ export function RouteResultsPage() {
 /** 실제 탐색 결과의 지도·주변 시설·고도 분석을 조합한다. */
 function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
+  const panelSurfaceRef = useRef<HTMLElement>(null);
   const [controller, setController] = useState<MapController | null>(null);
   const state = useRouteSearchResultsState(request);
-
-  const candidateLayer = useRouteCandidateLayer(
+  const { layer: candidateLayer, selectedExtent } = useRouteCandidateLayer(
     state.candidates,
     state.selectedCandidate?.rank ?? null,
   );
@@ -89,7 +90,6 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
     nearbyCandidates.map(({ id }) => {
       const query = nearby.get(id);
       const summary = query?.isSuccess ? query.data : undefined;
-
       return [
         id,
         {
@@ -190,12 +190,14 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
         mapContent={
           <OpenLayersMap
             additionalLayers={layers}
+            fitObstructionRef={panelSurfaceRef}
+            initialExtent={selectedExtent}
             onControllerChange={setController}
             onFeatureClick={selectPlaceKey}
             targetRef={mapContainerRef}
           />
         }
-        mapControls={<MapControls controller={controller} mountainName="관악산" />}
+        mapControls={<RouteMapControls controller={controller} mountainName="관악산" />}
         mapLabel="경로 탐색 결과의 후보 선형을 표시하는 지도"
         panel={
           <RouteSearchResultsPanel
@@ -218,6 +220,7 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
         panelLabel="경로 탐색 결과"
         panelCloseText="접기"
         panelSize="expanded"
+        panelSurfaceRef={panelSurfaceRef}
       />
     </div>
   );

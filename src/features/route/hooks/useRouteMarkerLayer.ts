@@ -20,6 +20,8 @@ import type { RouteCoordinate, RoutePlace, RoutePointRole } from '../mocks/route
 type MarkerRole = RoutePointRole | 'pending';
 
 const ROUTE_MARKER_LAYER_Z_INDEX = 10;
+const ORIGIN_COLOR = '#075c47';
+const DESTINATION_COLOR = '#e4573d';
 
 // 서버가 돌려준 스냅 노드 위치(EPSG:4326). 사용자가 지정한 위치와 별도 Feature로 그린다.
 export interface RouteSnappedPositions {
@@ -46,8 +48,13 @@ function isValidLonLat([longitude, latitude]: RouteCoordinate) {
 }
 
 // 스냅된 등산로 노드는 선택 위치(원)와 구분되는 작은 마름모로 표시한다.
-function createSnappedStyle(role: MarkerRole) {
-  const color = role === 'destination' ? '#e4573d' : role === 'origin' ? '#075c47' : '#008f68';
+function getRoleColor(role: MarkerRole, pendingRole: RoutePointRole | null) {
+  const effectiveRole = role === 'pending' ? pendingRole : role;
+  return effectiveRole === 'destination' ? DESTINATION_COLOR : ORIGIN_COLOR;
+}
+
+function createSnappedStyle(role: MarkerRole, pendingRole: RoutePointRole | null) {
+  const color = getRoleColor(role, pendingRole);
 
   return new Style({
     image: new RegularShape({
@@ -61,16 +68,22 @@ function createSnappedStyle(role: MarkerRole) {
   });
 }
 
-function createMarkerStyle(role: MarkerRole, placeName: string) {
-  const fill = role === 'destination' ? '#e4573d' : '#075c47';
+function createMarkerStyle(
+  role: MarkerRole,
+  placeName: string,
+  pendingRole: RoutePointRole | null,
+) {
+  const fill = getRoleColor(role, pendingRole);
+  const pendingFill =
+    pendingRole === 'destination' ? 'rgba(228, 87, 61, 0.25)' : 'rgba(7, 92, 71, 0.25)';
   const label = role === 'pending' ? '선택 중' : role === 'origin' ? '출발' : '도착';
 
   return new Style({
     image: new CircleStyle({
       radius: role === 'pending' ? 17 : 13,
-      fill: new Fill({ color: role === 'pending' ? 'rgba(0, 143, 104, 0.25)' : fill }),
+      fill: new Fill({ color: role === 'pending' ? pendingFill : fill }),
       stroke: new Stroke({
-        color: role === 'pending' ? '#008f68' : '#ffffff',
+        color: role === 'pending' ? fill : '#ffffff',
         width: 3,
       }),
     }),
@@ -90,6 +103,7 @@ export function useRouteMarkerLayer(
   destination: RoutePlace | null,
   pendingPlace: RoutePlace | null,
   snapped: RouteSnappedPositions = NO_SNAPPED_POSITIONS,
+  pendingRole: RoutePointRole | null = null,
 ) {
   const {
     origin: snappedOrigin,
@@ -120,7 +134,7 @@ export function useRouteMarkerLayer(
       feature.setId(`${role}:${place.id}`);
       feature.set('role', role);
       feature.set('placeName', place.name);
-      feature.setStyle(createMarkerStyle(role, place.name));
+      feature.setStyle(createMarkerStyle(role, place.name, pendingRole));
       source.addFeature(feature);
     };
 
@@ -134,7 +148,7 @@ export function useRouteMarkerLayer(
       feature.setId(`snapped:${role}`);
       feature.set('role', role);
       feature.set('kind', 'snapped-node');
-      feature.setStyle(createSnappedStyle(role));
+      feature.setStyle(createSnappedStyle(role, pendingRole));
       source.addFeature(feature);
     };
 
@@ -151,6 +165,7 @@ export function useRouteMarkerLayer(
     destination,
     origin,
     pendingPlace,
+    pendingRole,
     snappedDestination,
     snappedOrigin,
     snappedPending,

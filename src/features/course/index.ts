@@ -9,6 +9,7 @@ export { useMountainServiceAreaLayer } from './hooks/useMountainServiceAreaLayer
 export { isValidMountainCoordinate } from './utils/mountainCoordinates';
 export { isValidMountainId } from './utils/mountainId';
 export { useMountainDetailQuery } from './hooks/useMountainDetailQuery';
+export { useKeyPlacesQuery } from './hooks/useKeyPlacesQuery';
 export { useMountainsQuery } from './hooks/useMountainsQuery';
 export { useServiceAreaQuery } from './hooks/useServiceAreaQuery';
 export { DEFAULT_MOUNTAIN_ID, MOUNTAIN_MOCKS } from './mocks/mountains';
@@ -19,6 +20,7 @@ export type {
   MountainSearchParams,
   ServiceAreaFeatureCollection,
 } from './types/mountain';
+export type { KeyPlaceItem, KeyPlaceListResponse } from './types/key-place';
 export { MyCoursesNavigation } from './components/MyCoursesNavigation';
 export { MyCoursesPanel } from './components/MyCoursesPanel';
 export { CourseDetailPanel } from './components/CourseDetailPanel';

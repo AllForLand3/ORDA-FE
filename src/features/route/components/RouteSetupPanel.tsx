@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/ui/Button';
@@ -14,18 +15,16 @@ import stairIcon from '@/assets/route/stair.svg';
 
 import { getRouteSnapErrorMessage } from '../api/route-snap-errors';
 import { useRouteSetupState } from '../hooks/useRouteSetupState';
-import {
-  ROUTE_DIFFICULTIES,
-  ROUTE_FACILITIES,
-  ROUTE_PLACE_MOCKS,
-  ROUTE_PRIORITIES,
-} from '../mocks/route-setup';
+import { ROUTE_DIFFICULTIES, ROUTE_FACILITIES, ROUTE_PRIORITIES } from '../mocks/route-setup';
 import type { RoutePointRole } from '../mocks/route-setup';
 
 type RouteSetupState = ReturnType<typeof useRouteSetupState>;
 
 export interface RouteSetupPanelProps {
   state: RouteSetupState;
+  placeOptionsStatus?: 'ready' | 'loading' | 'error';
+  selectedMountainName?: string;
+  onRetryPlaceOptions?: () => void;
 }
 
 const STEP_NUMBER = { locations: 1, difficulty: 2, conditions: 3 } as const;
@@ -45,6 +44,23 @@ function formatSnapDistance(distanceM: number) {
 }
 
 function SnapStatus({ role, state }: { role: RoutePointRole; state: RouteSetupState }) {
+  const place = state.pendingPlace;
+  const otherRole = role === 'origin' ? 'destination' : 'origin';
+  const otherNodeId = otherRole === 'origin' ? state.originNodeId : state.destinationNodeId;
+
+  if (place?.nodeId) {
+    return (
+      <div className="route-setup-snap" role="status">
+        <p>등록된 등산로 지점에 바로 연결돼요.</p>
+        {otherNodeId === place.nodeId ? (
+          <p className="route-setup-snap__warning">
+            {getRoleLabel(otherRole)}와 같은 등산로 지점이에요. 서로 다른 지점을 선택해주세요.
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+
   const snap = state.pendingSnap;
 
   if (snap.isPending) {
@@ -77,9 +93,6 @@ function SnapStatus({ role, state }: { role: RoutePointRole; state: RouteSetupSt
       </div>
     );
   }
-
-  const otherRole = role === 'origin' ? 'destination' : 'origin';
-  const otherNodeId = otherRole === 'origin' ? state.originNodeId : state.destinationNodeId;
 
   return (
     <div className="route-setup-snap" role="status">
@@ -138,7 +151,11 @@ function PlaceConfirmation({
         <Button onClick={state.cancelPending} size="sm" variant="secondary">
           취소
         </Button>
-        <Button disabled={!state.pendingSnap.isSuccess} onClick={state.confirmPlace} size="sm">
+        <Button
+          disabled={!place.nodeId && !state.pendingSnap.isSuccess}
+          onClick={state.confirmPlace}
+          size="sm"
+        >
           {getRoleLabel(role)}로 설정
         </Button>
       </div>
@@ -146,10 +163,24 @@ function PlaceConfirmation({
   );
 }
 
-export function RouteSetupPanel({ state }: RouteSetupPanelProps) {
+export function RouteSetupPanel({
+  state,
+  placeOptionsStatus = 'ready',
+  selectedMountainName,
+  onRetryPlaceOptions,
+}: RouteSetupPanelProps) {
+  const [searchInput, setSearchInput] = useState(state.query);
+  const isComposingQuery = useRef(false);
+
+  useEffect(() => {
+    if (!isComposingQuery.current) {
+      setSearchInput(state.query);
+    }
+  }, [state.query]);
+
   const chosenIds = new Set([state.origin?.id, state.destination?.id].filter(Boolean));
-  const results = ROUTE_PLACE_MOCKS.filter((place) => {
-    const query = state.query.trim().toLocaleLowerCase();
+  const results = state.places.filter((place) => {
+    const query = searchInput.trim().toLocaleLowerCase();
     return !query || `${place.name} ${place.address}`.toLocaleLowerCase().includes(query);
   });
 
@@ -170,7 +201,11 @@ export function RouteSetupPanel({ state }: RouteSetupPanelProps) {
           <h1 className="route-setup-panel__title" id="route-setup-title">
             출발지와 도착지
           </h1>
-          <p className="route-setup-panel__description">지도에서 위치를 선택하거나 검색해보세요.</p>
+          <p className="route-setup-panel__description">
+            {selectedMountainName
+              ? `${selectedMountainName}에 등록된 주요 지점을 선택하거나 지도에서 직접 지정해보세요.`
+              : '등록된 주요 지점을 선택하거나 지도에서 직접 지정해보세요.'}
+          </p>
 
           <div className="route-setup-locations">
             {(['origin', 'destination'] as const).map((role) => {
@@ -203,6 +238,8 @@ export function RouteSetupPanel({ state }: RouteSetupPanelProps) {
                         <strong>{place?.name ?? `${getRoleLabel(role)}를 검색해주세요`}</strong>
                         {place?.source === 'map' ? (
                           <small className="route-setup-location__source">지도에서 직접 선택</small>
+                        ) : place?.source === 'key-place' ? (
+                          <small className="route-setup-location__source">산별 주요 지점</small>
                         ) : null}
                         {place && nodeId ? (
                           <small className="route-setup-location__node">
@@ -282,10 +319,25 @@ export function RouteSetupPanel({ state }: RouteSetupPanelProps) {
                               autoComplete="off"
                               hideLabel
                               label={`${getRoleLabel(role)} 검색`}
-                              onChange={(event) => state.setQuery(event.target.value)}
-                              placeholder={`${getRoleLabel(role)} 검색`}
+                              onChange={(event) => {
+                                const value = event.target.value;
+                                setSearchInput(value);
+                                if (!isComposingQuery.current) {
+                                  state.setQuery(value);
+                                }
+                              }}
+                              onCompositionEnd={(event) => {
+                                isComposingQuery.current = false;
+                                const value = event.currentTarget.value;
+                                setSearchInput(value);
+                                state.setQuery(value);
+                              }}
+                              onCompositionStart={() => {
+                                isComposingQuery.current = true;
+                              }}
+                              placeholder={`${selectedMountainName ?? '산'} ${getRoleLabel(role)} 검색`}
                               type="search"
-                              value={state.query}
+                              value={searchInput}
                               variant="search"
                             />
                             <Button
@@ -305,9 +357,22 @@ export function RouteSetupPanel({ state }: RouteSetupPanelProps) {
                               role={role}
                               state={state}
                             />
+                          ) : placeOptionsStatus === 'loading' ? (
+                            <p aria-busy="true" className="route-setup-search__empty" role="status">
+                              산별 출발·도착지를 불러오는 중이에요.
+                            </p>
+                          ) : placeOptionsStatus === 'error' ? (
+                            <div className="route-setup-search__error" role="alert">
+                              <p>산별 출발·도착지를 불러오지 못했어요.</p>
+                              {onRetryPlaceOptions ? (
+                                <Button onClick={onRetryPlaceOptions} size="sm" variant="secondary">
+                                  다시 시도
+                                </Button>
+                              ) : null}
+                            </div>
                           ) : results.length ? (
                             <ul
-                              aria-label="예시 장소 검색 결과"
+                              aria-label="산별 출발·도착지 검색 결과"
                               className="route-setup-search__results"
                             >
                               {results.map((place) => {
@@ -340,7 +405,9 @@ export function RouteSetupPanel({ state }: RouteSetupPanelProps) {
                             </ul>
                           ) : (
                             <p className="route-setup-search__empty" role="status">
-                              검색 결과가 없어요.
+                              {state.places.length
+                                ? '검색 결과가 없어요.'
+                                : '이 산에 등록된 출발·도착지가 없어요. 지도에서 직접 선택해주세요.'}
                             </p>
                           )}
                         </>
