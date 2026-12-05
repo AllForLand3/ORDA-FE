@@ -6,4 +6,6 @@ export const mountainQueryKeys = {
   detail: (mountainId: string | null) => [...mountainQueryKeys.all, 'detail', mountainId] as const,
   serviceArea: (mountainId: string | null) =>
     [...mountainQueryKeys.all, 'service-area', mountainId] as const,
+  keyPlaces: (mountainId: string | null) =>
+    [...mountainQueryKeys.all, 'key-places', mountainId] as const,
 };

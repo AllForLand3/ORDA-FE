@@ -9,6 +9,7 @@ export { ElevationProfileChart } from './components/ElevationProfileChart';
 export { MockElevationProfileSection } from './components/MockElevationProfileSection';
 
 export { CourseTerrainAnalysisPanel } from './components/CourseTerrainAnalysisPanel';
+export { RouteTerrainAnalysisPanel } from './components/RouteTerrainAnalysisPanel';
 
 export { useTerrainAnalysis } from './hooks/useTerrainAnalysis';
 export { terrainAnalysisKeys } from './hooks/useTerrainAnalysis';

@@ -346,6 +346,20 @@
   padding: 0.75rem 0.25rem;
 }
 
+.route-setup-search__error {
+  display: grid;
+  justify-items: start;
+  gap: 0.625rem;
+  color: var(--color-error-700);
+  padding: 0.75rem 0.25rem;
+}
+
+.route-setup-search__error p {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
 .route-setup-map-select-panel {
   display: grid;
   gap: 0.75rem;

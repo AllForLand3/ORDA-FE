@@ -6,7 +6,8 @@ export interface RoutePlace {
   name: string;
   address: string;
   coordinates: RouteCoordinate;
-  source: 'example' | 'map';
+  source: 'example' | 'key-place' | 'map';
+  nodeId?: string;
 }
 
 // 검색 UI 확인용 장소와 표시 좌표다. 실제 지오코딩·경로 탐색 결과가 아니다.
