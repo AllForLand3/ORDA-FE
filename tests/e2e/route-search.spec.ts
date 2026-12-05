@@ -107,8 +107,8 @@ test('노드 ID가 있으면 경로 탐색 API 결과를 카드로 보여주고 
   await expect(secondSelect).toHaveAttribute('aria-pressed', 'true');
   await expect(page).toHaveURL(/candidate=rank-2/);
 
-  await page.getByRole('tab', { name: '지형 분석' }).click();
-  await expect(page.getByText('지형 분석 미연결')).toBeVisible();
+  // 이 테스트는 탐색 결과와 후보 선택을 확인한다.
+  // 지형 분석 동작은 route-elevation.spec.ts에서 별도로 검증한다.
   await expect(page.locator('.orda-map-layout__map-surface')).toHaveAttribute(
     'data-map-ready',
     'true',
