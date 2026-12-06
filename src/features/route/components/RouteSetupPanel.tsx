@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
@@ -13,6 +13,7 @@ import unSelectedIcon from '@/assets/icons/unselected.svg';
 import shortestIcon from '@/assets/route/shortest.svg';
 
 import { getRouteSnapErrorMessage } from '../api/route-snap-errors';
+import { ROUTE_MVP_MOUNTAIN_NAME } from '../constants';
 import { useRouteSetupState } from '../hooks/useRouteSetupState';
 import { ROUTE_DIFFICULTIES, ROUTE_FACILITIES, ROUTE_PRIORITIES } from '../mocks/route-setup';
 import type { RoutePointRole } from '../mocks/route-setup';
@@ -158,6 +159,22 @@ function PlaceConfirmation({
           {getRoleLabel(role)}로 설정
         </Button>
       </div>
+    </div>
+  );
+}
+
+// 산 ID가 없거나 예시 산이면 관악산 등산로로 탐색한다는 것을 알린다.
+export function RouteMountainFallbackNotice({ state }: RouteSetupPanelProps) {
+  if (!state.mountainFallback) return null;
+
+  return (
+    <div className="route-setup-mountain-notice" role="note">
+      <p>
+        {state.mountainFallback === 'mock'
+          ? `예시 산은 경로 탐색을 지원하지 않아 ${ROUTE_MVP_MOUNTAIN_NAME} 등산로로 탐색해요.`
+          : `선택한 산이 없어 ${ROUTE_MVP_MOUNTAIN_NAME} 등산로로 탐색해요.`}
+      </p>
+      <Link to="/mountains">산 선택하기</Link>
     </div>
   );
 }
