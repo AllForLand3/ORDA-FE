@@ -281,3 +281,46 @@ test('완만한 경사만 고르면 그 기준만 보낸다', async ({ page }) =
   ]);
   await expect(page.getByRole('note')).toHaveCount(0);
 });
+
+test('결과 화면 지도 컨트롤에 탐색한 산 이름을 표시한다', async ({ page }) => {
+  await mockRouteSearch(page, 200, SUCCESS_RESPONSE);
+  await page.route('**/api/mountains/1', (route) =>
+    route.fulfill({
+      json: {
+        mountainId: '1',
+        mountainName: '북한산',
+        sourceMountainCode: null,
+        sourceOldMountainCode: null,
+        serviceAvailable: true,
+        addressLabel: '서울특별시 강북구',
+        provinceName: '서울특별시',
+        districtName: '강북구',
+        elevationMeters: 836,
+        geometry: { type: 'Point', coordinates: [126.978, 37.65863] },
+      },
+    }),
+  );
+  await page.goto(SEARCH_URL);
+
+  await expect(page.getByRole('article')).toHaveCount(2);
+  const controls = page.getByRole('group', { name: '지도 컨트롤' });
+  await expect(controls).toContainText('북한산');
+  await expect(controls).not.toContainText('관악산');
+});
+
+test('결과 화면 [맞춤 경로] 탭은 예시 화면이 아닌 현재 탐색 결과를 유지한다', async ({ page }) => {
+  await mockRouteSearch(page, 200, SUCCESS_RESPONSE);
+  // 하단 내비게이션은 모바일 화면에서만 보인다.
+  await page.setViewportSize({ width: 440, height: 956 });
+  await page.goto(`${SEARCH_URL}&candidate=rank-2`);
+  await expect(page.getByRole('article')).toHaveCount(2);
+
+  const routeTab = page
+    .getByRole('navigation', { name: '코스 결과 내비게이션' })
+    .getByRole('link', { name: '맞춤 경로' });
+  await expect(routeTab).toHaveAttribute('aria-current', 'page');
+  await routeTab.click();
+  await expect(page).toHaveURL(`${SEARCH_URL}&candidate=rank-2`);
+  await expect(page.getByRole('heading', { name: '경로 탐색 결과' })).toBeVisible();
+  await expect(page.getByText('예시 데이터')).toHaveCount(0);
+});

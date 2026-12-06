@@ -39,13 +39,19 @@ function readNodeId(value: string | null) {
   return trimmed ? trimmed : null;
 }
 
+export type RouteMountainFallback = 'missing' | 'mock';
+
 // 산 선택 화면에서 넘어온 API 산 ID로 탐색한다. 산 ID가 없거나 예시 산이면 관악산으로 탐색하고,
 // 형식이 잘못된 ID면 스냅과 탐색을 하지 않는다.
-function resolveRouteMountainId(value: string | null) {
-  if (value === null || MOUNTAIN_MOCKS.some((mountain) => mountain.id === value)) {
-    return ROUTE_MVP_MOUNTAIN_ID;
+function resolveRouteMountain(value: string | null): {
+  mountainId: string | null;
+  fallback: RouteMountainFallback | null;
+} {
+  if (value === null) return { mountainId: ROUTE_MVP_MOUNTAIN_ID, fallback: 'missing' };
+  if (MOUNTAIN_MOCKS.some((mountain) => mountain.id === value)) {
+    return { mountainId: ROUTE_MVP_MOUNTAIN_ID, fallback: 'mock' };
   }
-  return isValidMountainId(value) ? value : null;
+  return { mountainId: isValidMountainId(value) ? value : null, fallback: null };
 }
 
 function getPlace(id: string | null, places: readonly RoutePlace[]): RoutePlace | null {
@@ -88,7 +94,7 @@ export function useRouteSetupState(places: readonly RoutePlace[] = ROUTE_PLACE_M
   // 확정한 장소에 연결된 등산로 노드 ID다. 장소 없이 남은 노드 ID는 쓰지 않는다.
   const originNodeId = origin ? readNodeId(params.get(NODE_PARAM.origin)) : null;
   const destinationNodeId = destination ? readNodeId(params.get(NODE_PARAM.destination)) : null;
-  const mountainId = resolveRouteMountainId(params.get('mountainId'));
+  const { mountainId, fallback: mountainFallback } = resolveRouteMountain(params.get('mountainId'));
   const pendingSnap = useRouteSnap(
     mountainId,
     pendingPlace && !pendingPlace.nodeId ? pendingPlace.coordinates : null,
@@ -158,6 +164,8 @@ export function useRouteSetupState(places: readonly RoutePlace[] = ROUTE_PLACE_M
   return {
     step,
     mountainId,
+    // 관악산으로 대신 탐색하는 이유. 화면 안내에 쓴다.
+    mountainFallback,
     origin,
     destination,
     originNodeId,

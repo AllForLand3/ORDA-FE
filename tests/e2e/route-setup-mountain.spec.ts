@@ -499,10 +499,37 @@ test('Mock 산은 상세 API 없이 기존 조건 설정과 결과 이동을 유
     if (new URL(request.url()).pathname.startsWith('/api/mountains')) requests.push(request.url());
   });
   await page.goto(`/routes/setup?mountainId=bukhansan&step=conditions&${exampleConditions}`);
+  await expect(page.getByRole('note').filter({ hasText: '예시 산은' })).toHaveText(
+    /예시 산은 경로 탐색을 지원하지 않아 관악산 등산로로 탐색해요\./,
+  );
   await expect(page.getByRole('button', { name: /거리 우선/ })).toBeEnabled();
   await expect(page.getByRole('button', { name: '맞춤 경로 탐색하기' })).toBeEnabled();
   await page.getByRole('button', { name: '맞춤 경로 탐색하기' }).click();
   // 예시 산은 API 산 ID가 없어 관악산 등산로 네트워크로 탐색한다.
   await expect(page).toHaveURL(/\/routes\/results\?.*mountainId=2(&|$)/);
   expect(requests).toEqual([]);
+});
+
+test('산 ID 없이 들어오면 관악산 등산로로 탐색한다고 안내하고 산 선택으로 갈 수 있다', async ({
+  page,
+}) => {
+  await page.route('**/api/mountains?*', (route) =>
+    route.fulfill({
+      json: { items: [], page: 0, size: 10, totalElements: 0, totalPages: 0 },
+    }),
+  );
+  await page.goto(`/routes/setup?step=conditions&${exampleConditions}`);
+  const notice = page.getByRole('note').filter({ hasText: '선택한 산이 없어' });
+  await expect(notice).toContainText('선택한 산이 없어 관악산 등산로로 탐색해요.');
+  await expect(page.getByRole('group', { name: '지도 컨트롤' })).toContainText('관악산');
+  await expect(page.getByRole('button', { name: '맞춤 경로 탐색하기' })).toBeEnabled();
+  await notice.getByRole('link', { name: '산 선택하기' }).click();
+  await expect(page).toHaveURL(/\/mountains$/);
+});
+
+test('API 산으로 들어오면 관악산 대체 안내를 보여주지 않는다', async ({ page }) => {
+  await page.route('**/api/mountains/42', (route) => route.fulfill({ json: mountain }));
+  await page.goto(`/routes/setup?mountainId=42&step=conditions&${apiConditions}`);
+  await expect(page.getByRole('button', { name: '맞춤 경로 탐색하기' })).toBeEnabled();
+  await expect(page.getByText('관악산 등산로로 탐색해요')).toHaveCount(0);
 });
