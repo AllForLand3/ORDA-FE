@@ -72,6 +72,8 @@ function toCandidateView(candidate: RouteSearchCandidate): RouteSearchCandidateV
     priorityLabel,
     distanceM: candidate.lengthM,
     durationMinutes: candidate.estTimeMin,
+    estimatedSteps: candidate.estimatedSteps ?? null,
+    stepLengthM: candidate.stepLengthM ?? null,
     ascentM: candidate.ascentM,
   };
 }
