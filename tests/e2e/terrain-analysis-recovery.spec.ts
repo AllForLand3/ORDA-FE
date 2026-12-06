@@ -59,9 +59,16 @@ async function begin(page: Page) {
 async function useShortDeadlines(page: Page) {
   // 테스트에서만 대기 시간을 단축한다. 앱의 2분 정책과 Query의 GC 시간은 바꾸지 않는다.
   await page.addInitScript(() => {
-    const schedule = window.setTimeout.bind(window);
-    window.setTimeout = (handler, timeout, ...args) =>
-      schedule(handler, timeout === 120_000 ? 1_500 : timeout === 2_000 ? 100 : timeout, ...args);
+    window.setTimeout = new Proxy(window.setTimeout, {
+      apply(target, thisArg, args) {
+        const [handler, timeout, ...rest] = args;
+        return Reflect.apply(target, thisArg, [
+          handler,
+          timeout === 120_000 ? 1_500 : timeout === 2_000 ? 100 : timeout,
+          ...rest,
+        ]);
+      },
+    });
   });
 }
 

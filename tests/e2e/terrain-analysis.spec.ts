@@ -6,6 +6,12 @@ import type {
 
 import { expect, test } from '../fixtures/authenticatedTest';
 
+declare global {
+  interface Window {
+    __terrainResources: () => { observers: number; listeners: number };
+  }
+}
+
 const result = {
   analysisId: '6',
   courseId: '6',
@@ -550,20 +556,14 @@ test('탭 이탈·코스 이동 시 차트와 크기 감지·resize 리스너를
         return Reflect.apply(target, thisArg, args);
       },
     });
-    const state = window as Window & {
-      __terrainResources: () => { observers: number; listeners: number };
-    };
-    state.__terrainResources = () => ({ observers: observers.size, listeners: listeners.size });
+    window.__terrainResources = () => ({ observers: observers.size, listeners: listeners.size });
   });
   await showCompletedProfile(page, result.samples, result.analysis);
   for (const destination of ['facilities', 'course']) {
     await expect
       .poll(() =>
         page.evaluate(() => {
-          const state = window as Window & {
-            __terrainResources: () => { observers: number; listeners: number };
-          };
-          return state.__terrainResources();
+          return window.__terrainResources();
         }),
       )
       .toEqual({ observers: 1, listeners: 1 });
@@ -590,10 +590,7 @@ test('탭 이탈·코스 이동 시 차트와 크기 감지·resize 리스너를
       await expect
         .poll(() =>
           page.evaluate(() => {
-            const state = window as Window & {
-              __terrainResources: () => { observers: number; listeners: number };
-            };
-            return state.__terrainResources();
+            return window.__terrainResources();
           }),
         )
         .toEqual({ observers: 0, listeners: 0 });

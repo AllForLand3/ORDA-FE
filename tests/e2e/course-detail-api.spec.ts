@@ -278,6 +278,7 @@ test('조회 중 상태를 표시하고 문자열 ID·인증·서버 값과 투�
     .poll(() =>
       map.locator('canvas').evaluateAll((canvases) =>
         canvases.some((canvas) => {
+          if (!(canvas instanceof HTMLCanvasElement)) return false;
           const context = canvas.getContext('2d');
           if (!context) return false;
           const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
