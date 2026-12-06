@@ -19,6 +19,7 @@ interface RouteCandidateCardProps {
   index: number;
   selected: boolean;
   onSelect: () => void;
+  selectionLabel?: string;
   onEdit?: () => void;
   // 탐색 결과 후보의 계단·시설 수. 전달하지 않으면 해당 줄을 표시하지 않는다.
   nearbyCounts?: RouteCandidateNearbyCounts;
@@ -59,6 +60,7 @@ export function RouteCandidateCard({
   index,
   selected,
   onSelect,
+  selectionLabel,
   onEdit,
   nearbyCounts,
 }: RouteCandidateCardProps) {
@@ -72,7 +74,7 @@ export function RouteCandidateCard({
       padding="none"
     >
       <button
-        aria-label={`${labelPrefix} ${index + 1}: ${candidate.name} 선택`}
+        aria-label={selectionLabel ?? `${labelPrefix} ${index + 1}: ${candidate.name} 선택`}
         aria-pressed={selected}
         className="route-candidate__select"
         onClick={onSelect}

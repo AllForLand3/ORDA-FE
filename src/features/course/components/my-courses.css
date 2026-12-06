@@ -770,3 +770,20 @@
   border-radius: 0.625rem;
   font-size: 0.75rem;
 }
+
+.my-courses-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.compare-actions,
+.compare-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.compare-choice {
+  padding: 10px 14px;
+  cursor: pointer;
+}

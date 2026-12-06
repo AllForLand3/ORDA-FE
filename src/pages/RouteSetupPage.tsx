@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ComparisonBaseline } from '@/features/route/components/ComparisonBaseline';
+import { readSelection } from '@/features/route/routeComparison';
+import { useComparisonBaselineLayer } from '@/features/route/hooks/useComparisonBaselineLayer';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { createEmpty, extendCoordinate, isEmpty } from 'ol/extent.js';
 import { transformExtent } from 'ol/proj.js';
@@ -69,6 +72,8 @@ function toRoutePlace(item: KeyPlaceItem): RoutePlace | null {
 export function RouteSetupPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const comparisonBase = readSelection(searchParams.get('first'));
+  const baseline = useComparisonBaselineLayer(searchParams.get('first'));
   const mountainId = searchParams.get('mountainId');
   const fallbackMountain = MOUNTAIN_MOCKS.find((mountain) => mountain.id === mountainId);
   const usesApiMountain = mountainId !== null && !fallbackMountain;
@@ -145,6 +150,7 @@ export function RouteSetupPage() {
 
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const skipNextFocusedPlaceCenterRef = useRef(false);
+  const panelSurfaceRef = useRef<HTMLElement>(null);
 
   const [mapController, setMapController] = useState<MapController | null>(null);
 
@@ -200,8 +206,8 @@ export function RouteSetupPage() {
   const serviceAreaLayer = useMountainServiceAreaLayer(serviceAreaQuery.data);
 
   const layers = useMemo(
-    () => [serviceAreaLayer, keyPlaceLayer, markerLayer],
-    [keyPlaceLayer, markerLayer, serviceAreaLayer],
+    () => [serviceAreaLayer, keyPlaceLayer, baseline.layer, markerLayer],
+    [keyPlaceLayer, markerLayer, serviceAreaLayer, baseline.layer],
   );
 
   const serviceAreaStatus =
@@ -235,7 +241,7 @@ export function RouteSetupPage() {
     } else if (state.step === 'difficulty') {
       state.setStep('locations');
     } else {
-      navigate('/mountains');
+      navigate(comparisonBase?.href ?? '/mountains');
     }
   }
 
@@ -251,10 +257,10 @@ export function RouteSetupPage() {
   }, [focusedPlace, mapController]);
 
   useEffect(() => {
-    if (!focusedPlace && selectedMountainCoordinates) {
+    if (!focusedPlace && !baseline.extent && selectedMountainCoordinates) {
       mapController?.centerOn(selectedMountainCoordinates, 14);
     }
-  }, [focusedPlace, mapController, selectedMountainCoordinates]);
+  }, [focusedPlace, mapController, selectedMountainCoordinates, baseline.extent]);
 
   useEffect(() => {
     if (
@@ -297,13 +303,15 @@ export function RouteSetupPage() {
           </>
         }
         mapContainerRef={mapContainerRef}
+        panelSurfaceRef={panelSurfaceRef}
         mapContent={
           canConfigure ? (
             <>
               <OpenLayersMap
                 additionalLayers={layers}
-                initialCenter={areaExtent ? null : selectedMountainCoordinates}
-                initialExtent={areaExtent}
+                initialCenter={baseline.extent || areaExtent ? null : selectedMountainCoordinates}
+                initialExtent={baseline.extent ?? areaExtent}
+                fitObstructionRef={panelSurfaceRef}
                 onMapClick={(coordinate) => {
                   if (!canConfigure || state.step !== 'locations') return;
 
@@ -377,6 +385,7 @@ export function RouteSetupPage() {
             className="route-setup-gate"
             disabled={!canConfigure}
           >
+            {comparisonBase && <ComparisonBaseline choice={comparisonBase} />}
             <RouteSetupPanel
               onRetryPlaceOptions={() => {
                 void keyPlacesQuery.refetch();

@@ -35,6 +35,7 @@ export interface NearbyPlace {
 /** 개수는 해당 자료가 없으면(dataAvailable=false) 0이 아니라 null이다. */
 export interface CourseNearbySummary {
   radiusM: number;
+  view: number | null;
   stairs: number | null;
   toilet: number | null;
   parking: number | null;
@@ -121,6 +122,7 @@ export function toNearbySummary(
 
   return {
     radiusM,
+    view: spots.dataAvailable ? (spots.counts.VIEW ?? 0) : null,
     stairs: spots.dataAvailable ? (spots.counts.STAIR ?? 0) : null,
     toilet,
     parking,

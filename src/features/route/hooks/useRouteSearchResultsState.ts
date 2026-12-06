@@ -28,7 +28,7 @@ export function useRouteSearchRequest(): RouteSearchRequest | null {
   );
 }
 
-function toCandidateView(candidate: RouteSearchCandidate): RouteSearchCandidateView {
+export function toCandidateView(candidate: RouteSearchCandidate): RouteSearchCandidateView {
   const priorityLabel =
     PRIORITY_CONDITION_LABELS[candidate.priorityCondition] ?? candidate.priorityCondition;
 
@@ -67,7 +67,7 @@ export function useRouteSearchResultsState(request: RouteSearchRequest) {
   const selectedCandidate =
     candidateViews.find((item) => item.id === params.get('candidate')) ?? candidateViews[0] ?? null;
   const setupParams = new URLSearchParams(params);
-  for (const key of ['preview', 'tab', 'candidate', 'mountainId', 'startNodeId', 'endNodeId']) {
+  for (const key of ['preview', 'tab', 'candidate', 'startNodeId', 'endNodeId']) {
     setupParams.delete(key);
   }
   setupParams.set('step', 'conditions');
