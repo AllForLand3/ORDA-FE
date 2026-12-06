@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 
 import bookmarkIcon from '@/assets/route/bookmark-navigation.svg';
 import mountainIcon from '@/assets/route/mountain-navigation.svg';
@@ -14,12 +14,14 @@ import {
 } from '@/features/analysis';
 import type { NearbyPlace } from '@/features/analysis';
 import { useAuth } from '@/features/auth';
-import { MountainHeader } from '@/features/course';
+import { MountainHeader, useMountainDetailQuery } from '@/features/course';
 import { MapControls, OpenLayersMap } from '@/features/map';
 import { RouteMapControls } from './RouteMapControls';
 import type { MapController } from '@/features/map';
 import type { RouteCandidateNearbyCounts, RouteSearchRequest } from '@/features/route';
 import {
+  ROUTE_MVP_MOUNTAIN_ID,
+  ROUTE_MVP_MOUNTAIN_NAME,
   RouteResultsPanel,
   RouteSearchResultsPanel,
   useRouteCandidateLayer,
@@ -34,7 +36,8 @@ import './route-results.css';
 
 const NEARBY_PLACE_ZOOM = 17;
 
-function RouteResultsNavigation() {
+// routeHref: [맞춤 경로] 탭 이동 위치. 탐색 결과에서는 현재 결과를, 예시 화면에서는 코스 탐색 설정을 연다.
+function RouteResultsNavigation({ routeHref }: { routeHref: string }) {
   return (
     <div className="route-results-navigation">
       <Link to="/mountains">
@@ -42,7 +45,7 @@ function RouteResultsNavigation() {
         <span>산 탐색</span>
       </Link>
 
-      <Link aria-current="page" className="is-active" to="/routes/results">
+      <Link aria-current="page" className="is-active" to={routeHref}>
         <img alt="" aria-hidden="true" src={routeIcon} />
         <span>맞춤 경로</span>
       </Link>
@@ -66,7 +69,15 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const panelSurfaceRef = useRef<HTMLElement>(null);
   const [controller, setController] = useState<MapController | null>(null);
+  const location = useLocation();
   const state = useRouteSearchResultsState(request);
+  // 탐색한 산의 이름을 지도 컨트롤에 표시한다. 관악산(MVP 산 ID)은 이름을 알고 있어 조회하지 않는다.
+  const mountainDetailQuery = useMountainDetailQuery(
+    request.mountainId === ROUTE_MVP_MOUNTAIN_ID ? null : request.mountainId,
+  );
+  const mountainName =
+    mountainDetailQuery.data?.mountainName ??
+    (request.mountainId === ROUTE_MVP_MOUNTAIN_ID ? ROUTE_MVP_MOUNTAIN_NAME : undefined);
   const { layer: candidateLayer, selectedExtent } = useRouteCandidateLayer(
     state.candidates,
     state.selectedCandidate?.rank ?? null,
@@ -186,7 +197,9 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
       }`}
     >
       <MapPageLayout
-        bottomNavigation={<RouteResultsNavigation />}
+        bottomNavigation={
+          <RouteResultsNavigation routeHref={`${location.pathname}${location.search}`} />
+        }
         bottomNavigationLabel="코스 결과 내비게이션"
         header={<MountainHeader />}
         mapContainerRef={mapContainerRef}
@@ -200,7 +213,7 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
             targetRef={mapContainerRef}
           />
         }
-        mapControls={<RouteMapControls controller={controller} mountainName="관악산" />}
+        mapControls={<RouteMapControls controller={controller} mountainName={mountainName} />}
         mapLabel="경로 탐색 결과의 후보 선형을 표시하는 지도"
         panel={
           <RouteSearchResultsPanel
@@ -243,7 +256,7 @@ function MockRouteResults() {
       }`}
     >
       <MapPageLayout
-        bottomNavigation={<RouteResultsNavigation />}
+        bottomNavigation={<RouteResultsNavigation routeHref="/routes/setup" />}
         bottomNavigationLabel="코스 결과 내비게이션"
         header={<MountainHeader />}
         mapContainerRef={mapContainerRef}

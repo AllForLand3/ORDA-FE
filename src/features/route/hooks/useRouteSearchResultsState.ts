@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
+import { ROUTE_PLACE_MOCKS } from '../mocks/route-setup';
 import type { RoutePriority } from '../mocks/route-setup';
 import type { RouteSearchCandidateView } from '../types/route-candidate-view';
 import type {
@@ -109,10 +110,17 @@ export function useRouteSearchResultsState(request: RouteSearchRequest) {
   const tab = tabParam === 'terrain' || tabParam === 'facilities' ? tabParam : 'compare';
   const selectedCandidate =
     candidateViews.find((item) => item.id === params.get('candidate')) ?? candidateViews[0] ?? null;
+  // 조건 변경은 산·출발·도착 지점과 조건을 그대로 두고 코스 탐색 설정의 조건 단계로 돌아간다.
+  // 예시 장소로 탐색했다면 산 ID 없이 관악산으로 대신 탐색한 경우라, 산 ID를 빼야 설정 화면도
+  // 같은 대체 상태로 돌아가 예시 장소를 다시 찾을 수 있다.
+  const fromExamplePlaces = ['origin', 'destination'].some((key) =>
+    ROUTE_PLACE_MOCKS.some((place) => place.id === params.get(key)),
+  );
   const setupParams = new URLSearchParams(params);
-  for (const key of ['preview', 'tab', 'candidate', 'mountainId', 'startNodeId', 'endNodeId']) {
+  for (const key of ['preview', 'tab', 'candidate', 'startNodeId', 'endNodeId']) {
     setupParams.delete(key);
   }
+  if (fromExamplePlaces) setupParams.delete('mountainId');
   setupParams.set('step', 'conditions');
 
   function update(key: string, value: string, replace = false) {
