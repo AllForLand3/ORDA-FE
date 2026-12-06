@@ -162,6 +162,9 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
         mountainId={state.request.mountainId}
         geometry={selectedRoute.geometry}
         userId={currentUser?.userId}
+        lengthM={selectedRoute.lengthM}
+        estimatedSteps={selectedRoute.estimatedSteps}
+        stepLengthM={selectedRoute.stepLengthM}
         key={JSON.stringify([
           currentUser?.userId,
           state.request.mountainId,

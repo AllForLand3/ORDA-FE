@@ -93,19 +93,19 @@ test('완료 응답을 보관하고 탭 전환 후에도 POST를 다시 실행�
   await page.goto('/my-courses/6');
   await expect(page.getByRole('region', { name: '고도 분석 결과', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '고도 분석하기', exact: true }).click();
-  await expect(page.getByText('고도 분석이 완료됐어요', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: '고도 분석 결과', exact: true })).toBeVisible();
   const completedPanel = page.getByRole('region', { name: '고도 분석 결과', exact: true });
   await expect(completedPanel).toBeVisible();
   await expect(completedPanel.getByText('테스트 DEM', { exact: true })).toBeVisible();
   await expect(completedPanel.getByText('30 m', { exact: true })).toBeVisible();
   await expect(completedPanel.getByText('25 m', { exact: true })).toBeVisible();
   await page.getByRole('tab', { name: '지형 분석', exact: true }).click();
-  await expect(page.getByText('고도 분석이 완료됐어요', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: '고도 분석 결과', exact: true })).toBeVisible();
   await expect(completedPanel).toBeVisible();
   await navigate(page, '7');
   await expect(completedPanel).toHaveCount(0);
   await navigate(page, '6');
-  await expect(page.getByText('고도 분석이 완료됐어요', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: '고도 분석 결과', exact: true })).toBeVisible();
   expect(posts).toBe(1);
 });
 
@@ -120,7 +120,7 @@ test('완료 결과 보관 후 재진입 조회가 404이면 미분석으로 되
   });
   await page.goto('/my-courses/6');
   await page.getByRole('button', { name: '고도 분석하기', exact: true }).click();
-  await expect(page.getByText('고도 분석이 완료됐어요', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: '고도 분석 결과', exact: true })).toBeVisible();
   await navigate(page, '7');
   await navigate(page, '6');
   // 요약 탭은 설명을 접으므로 상세 안내를 제공하는 지형 분석 탭에서 검증한다.
@@ -130,7 +130,7 @@ test('완료 결과 보관 후 재진입 조회가 404이면 미분석으로 되
       exact: true,
     }),
   ).toBeVisible();
-  await expect(page.getByText('고도 분석이 완료됐어요', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: '고도 분석 결과', exact: true })).toHaveCount(0);
   await expect(page.getByRole('region', { name: '고도 분석 결과', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '고도 분석하기', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '결과 다시 확인', exact: true })).toBeEnabled();
@@ -148,7 +148,7 @@ test('진행 응답 이후 조회로 완료된다', async ({ page }) => {
   await page.getByRole('button', { name: '고도 분석하기', exact: true }).click();
   await expect(page.getByText('고도 분석이 진행 중이에요', { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: '고도 분석 결과', exact: true })).toHaveCount(0);
-  await expect(page.getByText('고도 분석이 완료됐어요', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: '고도 분석 결과', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: '고도 분석 결과', exact: true })).toBeVisible();
 });
 
@@ -225,7 +225,7 @@ test('POST 응답 대기 중에는 중복 클릭을 막고 늦은 응답은 다�
     release();
   }
   await expect(page.getByRole('button', { name: '고도 분석하기', exact: true })).toBeEnabled();
-  await expect(page.getByText('고도 분석이 완료됐어요', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: '고도 분석 결과', exact: true })).toHaveCount(0);
   await navigate(page, '6');
   await expect(page.getByRole('region', { name: '코스 고도 분석', exact: true })).toHaveAttribute(
     'aria-busy',
