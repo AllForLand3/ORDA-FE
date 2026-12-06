@@ -189,9 +189,11 @@ test('설정 화면의 탐색 진입과 결과 화면 공통 헤더가 정상 �
         candidates: [
           {
             rank: 1,
-            priorityCondition: 'DIST_FIRST',
+            priorityCondition: 'GENTLE_SLOPE',
             lengthM: 1234.5,
             estTimeMin: 52,
+            ascentM: 152.4,
+            descentM: 38.6,
             edgeIds: ['3'],
             geometry: {
               type: 'LineString',

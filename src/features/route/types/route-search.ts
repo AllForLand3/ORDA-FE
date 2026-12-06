@@ -5,9 +5,14 @@ export interface RouteSearchRequest {
   mountainId: string;
   startNodeId: string;
   endNodeId: string;
+  // 없으면 서버가 거리 우선(DIST_FIRST)만 탐색한다.
+  priorityConditions?: RouteSearchPriorityCondition[];
 }
 
-// 현재 계약 초안에 알려진 값은 DIST_FIRST뿐이다. 추가 값은 화면에서 코드 그대로 표시한다.
+// 요청에 보낼 수 있는 탐색 기준. 서버는 DIST_FIRST, GENTLE_SLOPE 순으로 순위를 매긴다.
+export type RouteSearchPriorityCondition = 'DIST_FIRST' | 'GENTLE_SLOPE';
+
+// 응답 값. 알려진 값은 요청 기준과 같고, 그 밖의 값은 화면에서 코드 그대로 표시한다.
 export type RoutePriorityCondition = string;
 
 export interface RouteSearchCandidate {
@@ -15,6 +20,9 @@ export interface RouteSearchCandidate {
   priorityCondition: RoutePriorityCondition;
   lengthM: number;
   estTimeMin: number | null;
+  // 진행 방향 기준 누적 상승·하강(m, 소수 첫째 자리). 고도 자료가 없으면 null이다.
+  ascentM: number | null;
+  descentM: number | null;
   edgeIds: string[];
   // EPSG:4326, [경도, 위도] 순서. 서버가 준 좌표 순서와 방향을 그대로 쓴다.
   geometry: GeoJsonLineString;
