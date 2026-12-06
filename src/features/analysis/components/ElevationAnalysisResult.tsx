@@ -27,8 +27,6 @@ interface ElevationAnalysisResultProps {
   demName: string;
   resolutionM: number;
   sampleIntervalM: number;
-  // 총거리를 제공하는 화면에서만 전달한다. null은 미제공으로 표시한다.
-  lengthM?: number | null;
 }
 
 /** 저장 코스와 경로 후보가 공통으로 사용하는 고도 분석 결과 표시다. */
@@ -38,10 +36,8 @@ export function ElevationAnalysisResult({
   demName,
   resolutionM,
   sampleIntervalM,
-  lengthM,
 }: ElevationAnalysisResultProps) {
   const metrics = [
-    ...(lengthM !== undefined ? [{ label: '총거리', value: lengthM }] : []),
     { label: '누적 상승', value: summary?.ascentM },
     { label: '누적 하강', value: summary?.descentM },
     { label: '최고 고도', value: summary?.maxElevationM },
@@ -50,16 +46,10 @@ export function ElevationAnalysisResult({
 
   return (
     <section aria-label="고도 분석 결과" className="terrain-analysis__result">
-      <p role="status">고도 분석이 완료됐어요</p>
-
-      <dl aria-label="고도 분석 통계" className="terrain-analysis__metrics">
-        {metrics.map((metric) => (
-          <div key={metric.label}>
-            <dt>{metric.label}</dt>
-            <dd>{formatMetric(metric.value)}</dd>
-          </div>
-        ))}
-      </dl>
+      <p role="status" className="insights-note">
+        고도 분석이 완료됐어요.
+      </p>
+      <h3 className="terrain-analysis__profile-title">고도 프로파일</h3>
 
       <Suspense
         fallback={
@@ -70,6 +60,15 @@ export function ElevationAnalysisResult({
       >
         <ElevationProfileChart samples={samples} />
       </Suspense>
+
+      <dl aria-label="고도 분석 통계" className="terrain-analysis__metrics">
+        {metrics.map((metric) => (
+          <div key={metric.label}>
+            <dt>{metric.label}</dt>
+            <dd>{formatMetric(metric.value)}</dd>
+          </div>
+        ))}
+      </dl>
 
       <p className="insights-note">
         {typeof summary?.sampleCount === 'number' && typeof summary?.missingCount === 'number'

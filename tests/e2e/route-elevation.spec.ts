@@ -49,6 +49,8 @@ const SEARCH_RESPONSE: RouteSearchResponse = {
       priorityCondition: 'DIST_FIRST',
       lengthM: 1234.5,
       estTimeMin: 52,
+      ascentM: null,
+      descentM: null,
       edgeIds: ['3', '7'],
       geometry: FIRST_GEOMETRY,
     },
@@ -57,6 +59,8 @@ const SEARCH_RESPONSE: RouteSearchResponse = {
       priorityCondition: 'DIST_FIRST',
       lengthM: 860,
       estTimeMin: null,
+      ascentM: null,
+      descentM: null,
       edgeIds: ['4'],
       geometry: SECOND_GEOMETRY,
     },
@@ -265,7 +269,8 @@ test('지형 분석 탭에서만 선택 후보를 요청하고 API 통계와 툴
   ]);
 
   // 총거리는 탐색 카드의 1234.5가 아닌 고도 API의 50을 사용한다.
-  await expect(metrics(page)).toHaveText(['50 m', '123.4 m', '45.7 m', '456.8 m', '-3.3 m']);
+  await expect(page.locator('[aria-label="보행 요약 지표"] dd').first()).toHaveText('50 m');
+  await expect(metrics(page)).toHaveText(['123.4 m', '45.7 m', '456.8 m', '-3.3 m']);
 
   const chart = await readChart(page);
 
@@ -293,6 +298,9 @@ test('지형 분석 탭에서만 선택 후보를 요청하고 API 통계와 툴
 });
 
 test('후보를 바꾸면 그래프와 통계가 바뀌고 이전 후보는 캐시를 재사용한다', async ({ page }) => {
+  const completionStatus = completedResult(page).getByRole('status').filter({
+    hasText: '고도 분석이 완료됐어요.',
+  });
   const requests = await installElevationMock(page, async (route, request) => {
     const first = JSON.stringify(request.geometry) === JSON.stringify(FIRST_GEOMETRY);
 
@@ -313,6 +321,7 @@ test('후보를 바꾸면 그래프와 통계가 바뀌고 이전 후보는 캐�
 
   await selectCandidate(page, 2);
   await waitForChart(page);
+  await expect(completionStatus).toHaveText('고도 분석이 완료됐어요.');
 
   await expect(
     completedResult(page).getByText('후보 B DEM', {
@@ -320,7 +329,8 @@ test('후보를 바꾸면 그래프와 통계가 바뀌고 이전 후보는 캐�
     }),
   ).toBeVisible();
 
-  await expect(metrics(page)).toHaveText(['75 m', '15 m', '0 m', '215 m', '200 m']);
+  await expect(page.locator('[aria-label="보행 요약 지표"] dd').first()).toHaveText('75 m');
+  await expect(metrics(page)).toHaveText(['15 m', '0 m', '215 m', '200 m']);
 
   expect((await readChart(page)).data).toEqual([
     [0, 200],
@@ -333,6 +343,7 @@ test('후보를 바꾸면 그래프와 통계가 바뀌고 이전 후보는 캐�
 
   await selectCandidate(page, 1);
   await waitForChart(page);
+  await expect(completionStatus).toHaveText('고도 분석이 완료됐어요.');
 
   await expect(
     completedResult(page).getByText('후보 A DEM', {
@@ -568,7 +579,8 @@ test('실제 고도와 상승·하강 0을 미제공으로 바꾸지 않는다',
   await openTerrain(page);
   await waitForChart(page);
 
-  await expect(metrics(page)).toHaveText(['50 m', '0 m', '0 m', '0 m', '0 m']);
+  await expect(page.locator('[aria-label="보행 요약 지표"] dd').first()).toHaveText('50 m');
+  await expect(metrics(page)).toHaveText(['0 m', '0 m', '0 m', '0 m']);
 
   expect((await readChart(page)).data).toEqual([
     [0, 0],
@@ -661,7 +673,8 @@ test('본문 크기 초과를 안내하고 다른 후보의 고도 분석은 정
   await waitForChart(page);
 
   await expect(terrainPanel(page).getByRole('alert')).toHaveCount(0);
-  await expect(metrics(page)).toHaveText(['75 m', '15 m', '0 m', '215 m', '200 m']);
+  await expect(page.locator('[aria-label="보행 요약 지표"] dd').first()).toHaveText('75 m');
+  await expect(metrics(page)).toHaveText(['15 m', '0 m', '215 m', '200 m']);
   expect(requests).toHaveLength(2);
   expect(requests[1].geometry).toEqual(SECOND_GEOMETRY);
 });
@@ -791,7 +804,8 @@ for (const width of [390, 1280]) {
     await openTerrain(page);
     await waitForChart(page);
 
-    await expect(metrics(page)).toHaveCount(5);
+    await expect(page.locator('[aria-label="보행 요약 지표"] dd')).toHaveCount(4);
+    await expect(metrics(page)).toHaveCount(4);
 
     await expect
       .poll(async () => {

@@ -14,7 +14,14 @@ function isStrongETag(value: unknown): value is string {
 
 function snapshot(course: CourseDetail, etag: unknown): CourseSnapshot {
   // POST/PATCH가 성공한 뒤 헤더 누락을 저장 실패로 바꾸지 않는다.
-  return { course, etag: isStrongETag(etag) ? etag : null };
+  return {
+    course: {
+      ...course,
+      estimatedSteps: course.estimatedSteps ?? null,
+      stepLengthM: course.stepLengthM ?? null,
+    },
+    etag: isStrongETag(etag) ? etag : null,
+  };
 }
 
 function requireETag(etag: string): string {

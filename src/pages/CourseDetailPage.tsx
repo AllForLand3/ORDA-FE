@@ -117,6 +117,9 @@ function CourseDetailWorkspace() {
     ) : (
       <CourseTerrainAnalysisPanel
         courseName={course.courseName}
+        lengthM={course.lengthM}
+        estimatedSteps={course.estimatedSteps}
+        stepLengthM={course.stepLengthM}
         phase={analysis.phase}
         result={analysis.result}
         configured={terrainAnalysisConfig !== null}

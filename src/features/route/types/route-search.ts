@@ -1,6 +1,6 @@
 import type { GeoJsonLineString } from '@/shared/types/geojson';
 
-// POST /api/routes/search 계약 (Backend 초안). 식별자는 모두 문자열로 주고받는다.
+// POST /api/routes/search 계약. 식별자는 모두 문자열로 주고받는다.
 export interface RouteSearchRequest {
   mountainId: string;
   startNodeId: string;
@@ -20,6 +20,10 @@ export interface RouteSearchCandidate {
   priorityCondition: RoutePriorityCondition;
   lengthM: number;
   estTimeMin: number | null;
+  // BE 배포 전 필드 누락도 결측으로 처리한다.
+  estimatedSteps?: number | null;
+  // 예상 걸음 수 계산에 사용한 한 걸음 길이(m).
+  stepLengthM?: number | null;
   // 진행 방향 기준 누적 상승·하강(m, 소수 첫째 자리). 고도 자료가 없으면 null이다.
   ascentM: number | null;
   descentM: number | null;

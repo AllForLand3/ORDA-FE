@@ -13,6 +13,8 @@ const SUCCESS_RESPONSE = {
       priorityCondition: 'DIST_FIRST',
       lengthM: 1234.5,
       estTimeMin: 52.0,
+      estimatedSteps: 1815,
+      stepLengthM: 0.68,
       ascentM: 152.4,
       descentM: 38.6,
       edgeIds: ['3', '7'],
@@ -30,6 +32,8 @@ const SUCCESS_RESPONSE = {
       priorityCondition: 'DIST_FIRST',
       lengthM: 860,
       estTimeMin: null,
+      estimatedSteps: null,
+      stepLengthM: null,
       // 고도 자료가 없는 후보. 0으로 채우지 않는다.
       ascentM: null,
       descentM: null,
@@ -98,12 +102,19 @@ test('노드 ID가 있으면 경로 탐색 API 결과를 카드로 보여주고 
 
   const first = page.getByRole('article', { name: '경로 후보 1: 거리 우선 경로' });
   const firstMetrics = first.getByRole('definition');
-  await expect(firstMetrics).toHaveText(['1.23km', '52분', '152m']);
+  await expect(firstMetrics).toHaveText(['1.23km', '52분', '152m', '약 1,815걸음']);
+  await expect(first.getByText('한 걸음 68cm 기준', { exact: true })).toBeVisible();
   await expect(first.getByText(/계단 \d+곳|시설 \d+곳/)).toHaveCount(0);
   await expect(first.getByRole('button', { name: '코스 편집' })).toHaveCount(0);
 
   const second = page.getByRole('article', { name: '경로 후보 2: 거리 우선 경로' });
-  await expect(second.getByRole('definition')).toHaveText(['860m', '정보 없음', '정보 없음']);
+  await expect(second.getByRole('definition')).toHaveText([
+    '860m',
+    '정보 없음',
+    '정보 없음',
+    '정보 없음',
+  ]);
+  await expect(second.locator('.route-candidate__step-basis')).toHaveCount(0);
 
   const firstSelect = page.getByRole('button', { name: '경로 후보 1: 거리 우선 경로 선택' });
   const secondSelect = page.getByRole('button', { name: '경로 후보 2: 거리 우선 경로 선택' });
@@ -231,7 +242,13 @@ test('선택한 탐색 기준을 서버 코드로 보내고 기준별 후보 이
   await expect(page.getByRole('article', { name: '경로 후보 1: 거리 우선 경로' })).toBeVisible();
   const gentle = page.getByRole('article', { name: '경로 후보 2: 완만한 경사 경로' });
   await expect(gentle.getByText('완만한 경사', { exact: true })).toBeVisible();
-  await expect(gentle.getByRole('definition')).toHaveText(['1.58km', '1시간 10분', '99m']);
+  await expect(gentle.getByRole('definition')).toHaveText([
+    '1.58km',
+    '1시간 10분',
+    '99m',
+    '정보 없음',
+  ]);
+  await expect(gentle.locator('.route-candidate__step-basis')).toHaveCount(0);
   await expect(page.getByRole('note')).toHaveCount(0);
 });
 
@@ -281,6 +298,80 @@ test('완만한 경사만 고르면 그 기준만 보낸다', async ({ page }) =
   ]);
   await expect(page.getByRole('note')).toHaveCount(0);
 });
+
+const walkingCases = [
+  {
+    name: '정상값',
+    estimatedSteps: 1471,
+    stepLengthM: 0.68,
+    expectedSteps: '약 1,471걸음',
+    expectedBasis: '한 걸음 68cm 기준',
+  },
+  {
+    name: '실제 0',
+    estimatedSteps: 0,
+    stepLengthM: 0.68,
+    expectedSteps: '0걸음',
+    expectedBasis: '한 걸음 68cm 기준',
+  },
+  {
+    name: 'null',
+    estimatedSteps: null,
+    stepLengthM: null,
+    expectedSteps: '정보 없음',
+    expectedBasis: null,
+  },
+  {
+    name: '필드 누락',
+    estimatedSteps: undefined,
+    stepLengthM: undefined,
+    expectedSteps: '정보 없음',
+    expectedBasis: null,
+  },
+  {
+    name: '보폭 변경',
+    estimatedSteps: 1429,
+    stepLengthM: 0.7,
+    expectedSteps: '약 1,429걸음',
+    expectedBasis: '한 걸음 70cm 기준',
+  },
+];
+
+for (const scenario of walkingCases) {
+  test(`경로 후보 걸음 수 표시: ${scenario.name}`, async ({ page }) => {
+    await mockRouteSearch(page, 200, {
+      ...SUCCESS_RESPONSE,
+      candidates: [
+        {
+          ...SUCCESS_RESPONSE.candidates[0],
+          lengthM: 1000,
+          estimatedSteps: scenario.estimatedSteps,
+          stepLengthM: scenario.stepLengthM,
+        },
+      ],
+    });
+
+    await page.goto(SEARCH_URL);
+
+    const card = page.getByRole('article', {
+      name: '경로 후보 1: 거리 우선 경로',
+    });
+
+    const metric = card.locator('.route-candidate__metrics > div').filter({
+      has: page.getByText('예상 걸음 수', { exact: true }),
+    });
+
+    await expect(metric.getByRole('definition')).toHaveText(scenario.expectedSteps);
+
+    const basis = card.locator('.route-candidate__step-basis');
+
+    if (scenario.expectedBasis === null) {
+      await expect(basis).toHaveCount(0);
+    } else {
+      await expect(basis).toHaveText(scenario.expectedBasis);
+    }
+  });
+}
 
 test('결과 화면 지도 컨트롤에 탐색한 산 이름을 표시한다', async ({ page }) => {
   await mockRouteSearch(page, 200, SUCCESS_RESPONSE);

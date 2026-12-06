@@ -770,3 +770,22 @@
   border-radius: 0.625rem;
   font-size: 0.75rem;
 }
+
+.course-detail-panel .my-course-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.course-detail-panel .my-course-metrics > div:nth-child(odd) {
+  border-left: 0;
+}
+
+.course-detail-panel .my-course-metrics dd {
+  overflow-wrap: anywhere;
+}
+
+.course-detail__step-basis {
+  margin: 0.5rem 0;
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}

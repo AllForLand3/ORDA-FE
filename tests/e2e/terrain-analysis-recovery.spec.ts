@@ -59,9 +59,16 @@ async function begin(page: Page) {
 async function useShortDeadlines(page: Page) {
   // 테스트에서만 대기 시간을 단축한다. 앱의 2분 정책과 Query의 GC 시간은 바꾸지 않는다.
   await page.addInitScript(() => {
-    const schedule = window.setTimeout.bind(window);
-    window.setTimeout = (handler, timeout, ...args) =>
-      schedule(handler, timeout === 120_000 ? 1_500 : timeout === 2_000 ? 100 : timeout, ...args);
+    window.setTimeout = new Proxy(window.setTimeout, {
+      apply(target, thisArg, args) {
+        const [handler, timeout, ...rest] = args;
+        return Reflect.apply(target, thisArg, [
+          handler,
+          timeout === 120_000 ? 1_500 : timeout === 2_000 ? 100 : timeout,
+          ...rest,
+        ]);
+      },
+    });
   });
 }
 
@@ -118,7 +125,7 @@ test('DEM_UNAVAILABLE과 Location이 함께 오면 실패를 조회하고 같은
   expect(posts).toBe(1);
   expect(idGets).toBe(1);
   await page.getByRole('button', { name: '다시 시도', exact: true }).click();
-  await expect(page.getByText('고도 분석이 완료됐어요', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: '고도 분석 결과', exact: true })).toBeVisible();
   expect(posts).toBe(2);
 });
 
@@ -156,7 +163,7 @@ test('POST 응답 유실 시 현재 조건 프로파일 GET으로 복구하고 P
     await route.abort('failed');
   });
   await begin(page);
-  await expect(page.getByText('고도 분석이 완료됐어요', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: '고도 분석 결과', exact: true })).toBeVisible();
   expect(posts).toBe(1);
   expect(profiles).toBe(2);
 });
@@ -196,7 +203,7 @@ test('프로파일 통신 실패 후 사용자 재확인으로 복구한다', as
   });
   await page.goto('/my-courses/6');
   await page.getByRole('button', { name: '결과 다시 확인', exact: true }).click();
-  await expect(page.getByText('고도 분석이 완료됐어요', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: '고도 분석 결과', exact: true })).toBeVisible();
   expect(posts).toBe(0);
 });
 
@@ -219,7 +226,7 @@ test('실패 분석의 재시도 응답을 잃어도 알고 있는 ID로 결과�
   });
   await page.goto('/my-courses/6');
   await page.getByRole('button', { name: '다시 시도', exact: true }).click();
-  await expect(page.getByText('고도 분석이 완료됐어요', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: '고도 분석 결과', exact: true })).toBeVisible();
   expect(posts).toBe(1);
   expect(profiles).toBe(1);
   expect(idGets).toBe(1);
@@ -298,7 +305,7 @@ for (const conflict of [
     });
     await begin(page);
     await page.getByRole('button', { name: '최신 코스 불러오기', exact: true }).click();
-    await expect(page.getByText('고도 분석이 완료됐어요', { exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: '고도 분석 결과', exact: true })).toBeVisible();
     expect(detailGets).toBe(2);
     expect(posts).toBe(1);
   });
@@ -319,7 +326,7 @@ test('유효하지 않은 Location은 따라가지 않고 현재 조건을 확�
     });
   });
   await begin(page);
-  await expect(page.getByText('고도 분석이 완료됐어요', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: '고도 분석 결과', exact: true })).toBeVisible();
   expect(posts).toBe(1);
 });
 
@@ -341,7 +348,7 @@ test('POST 시간 초과 후 분석 실패로 단정하지 않고 프로파일�
   });
   try {
     await begin(page);
-    await expect(page.getByText('고도 분석이 완료됐어요', { exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: '고도 분석 결과', exact: true })).toBeVisible();
     expect(posts).toBe(1);
   } finally {
     release();
@@ -382,7 +389,7 @@ test('느린 상태 조회도 겹치지 않고 이전 응답 이후 다음 조�
     active--;
   });
   await begin(page);
-  await expect(page.getByText('고도 분석이 완료됐어요', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: '고도 분석 결과', exact: true })).toBeVisible();
   expect(gets).toBe(2);
   expect(maxActive).toBe(1);
 });
