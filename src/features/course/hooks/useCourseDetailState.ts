@@ -27,6 +27,8 @@ function toCourseDetailResponse(course: MockMyCourse): CourseDetailResponse {
     revNo: 0,
     geometry: { type: 'LineString', coordinates: [] },
     lengthM: course.distanceM,
+    estimatedSteps: course.estimatedSteps,
+    stepLengthM: course.stepLengthM,
   };
 }
 

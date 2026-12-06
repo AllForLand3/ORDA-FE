@@ -18,6 +18,77 @@ test.describe('dev 상세 조회 및 탭 회귀', () => {
     lengthM: 1066.8,
   };
 
+  const walkingCases = [
+    {
+      name: '정상값',
+      estimatedSteps: 1471,
+      stepLengthM: 0.68,
+      expectedSteps: '약 1,471걸음',
+      expectedBasis: '한 걸음 68cm 기준',
+    },
+    {
+      name: '실제 0',
+      estimatedSteps: 0,
+      stepLengthM: 0.68,
+      expectedSteps: '0걸음',
+      expectedBasis: '한 걸음 68cm 기준',
+    },
+    {
+      name: 'null',
+      estimatedSteps: null,
+      stepLengthM: null,
+      expectedSteps: '정보 없음',
+      expectedBasis: null,
+    },
+    {
+      name: '필드 누락',
+      estimatedSteps: undefined,
+      stepLengthM: undefined,
+      expectedSteps: '정보 없음',
+      expectedBasis: null,
+    },
+    {
+      name: '보폭 변경',
+      estimatedSteps: 1429,
+      stepLengthM: 0.7,
+      expectedSteps: '약 1,429걸음',
+      expectedBasis: '한 걸음 70cm 기준',
+    },
+  ];
+
+  for (const scenario of walkingCases) {
+    test(`코스 상세 걸음 수 표시: ${scenario.name}`, async ({ page }) => {
+      await page.route('**/api/courses/6', async (route) => {
+        await route.fulfill({
+          json: {
+            ...course,
+            lengthM: 1000,
+            estimatedSteps: scenario.estimatedSteps,
+            stepLengthM: scenario.stepLengthM,
+          },
+        });
+      });
+
+      await page.goto('/my-courses/6');
+
+      const metrics = page.locator('.my-course-metrics[aria-label="코스 요약 지표"]');
+
+      const metric = metrics.locator(':scope > div').filter({
+        has: page.getByText('예상 걸음 수', { exact: true }),
+      });
+
+      await expect(metric.getByRole('definition')).toHaveText(scenario.expectedSteps);
+
+      const basis = page.locator('.course-detail__step-basis');
+
+      if (scenario.expectedBasis === null) {
+        await expect(basis).toHaveCount(0);
+      } else {
+        await expect(basis).toHaveText(scenario.expectedBasis);
+      }
+    });
+  }
+
   test('인증된 상세 조회 결과를 표시하고 새로고침·탭·목록 조건을 유지한다', async ({ page }) => {
     await page.route('**/api/courses/6', async (route) => {
       expect(route.request().method()).toBe('GET');

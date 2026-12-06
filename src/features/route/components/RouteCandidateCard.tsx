@@ -13,6 +13,11 @@ import type {
   RouteCandidateNearbyCounts,
   RouteSearchCandidateView,
 } from '../types/route-candidate-view';
+import {
+  formatEstimatedSteps,
+  formatStepLengthBasis,
+  isValidEstimatedSteps,
+} from '@/shared/walkingMetrics';
 
 interface RouteCandidateCardProps {
   candidate: MockRouteCandidate | RouteSearchCandidateView;
@@ -70,6 +75,9 @@ export function RouteCandidateCard({
 }: RouteCandidateCardProps) {
   const isMock = candidate.source === 'mock';
   const labelPrefix = isMock ? '예시 코스' : '경로 후보';
+  const stepLengthBasis = isValidEstimatedSteps(candidate.estimatedSteps)
+    ? formatStepLengthBasis(candidate.stepLengthM)
+    : null;
 
   return (
     <Card
@@ -116,7 +124,14 @@ export function RouteCandidateCard({
             <dd>{metric.value}</dd>
           </div>
         ))}
+
+        <div>
+          <dt>예상 걸음 수</dt>
+          <dd>{formatEstimatedSteps(candidate.estimatedSteps)}</dd>
+        </div>
       </dl>
+
+      {stepLengthBasis ? <p className="route-candidate__step-basis">{stepLengthBasis}</p> : null}
 
       {candidate.source === 'mock' ? (
         <div className="route-candidate__bottom">
