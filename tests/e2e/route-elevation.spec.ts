@@ -294,6 +294,9 @@ test('지형 분석 탭에서만 선택 후보를 요청하고 API 통계와 툴
 });
 
 test('후보를 바꾸면 그래프와 통계가 바뀌고 이전 후보는 캐시를 재사용한다', async ({ page }) => {
+  const completionStatus = completedResult(page).getByRole('status').filter({
+    hasText: '고도 분석이 완료됐어요.',
+  });
   const requests = await installElevationMock(page, async (route, request) => {
     const first = JSON.stringify(request.geometry) === JSON.stringify(FIRST_GEOMETRY);
 
@@ -314,6 +317,7 @@ test('후보를 바꾸면 그래프와 통계가 바뀌고 이전 후보는 캐�
 
   await selectCandidate(page, 2);
   await waitForChart(page);
+  await expect(completionStatus).toHaveText('고도 분석이 완료됐어요.');
 
   await expect(
     completedResult(page).getByText('후보 B DEM', {
@@ -335,6 +339,7 @@ test('후보를 바꾸면 그래프와 통계가 바뀌고 이전 후보는 캐�
 
   await selectCandidate(page, 1);
   await waitForChart(page);
+  await expect(completionStatus).toHaveText('고도 분석이 완료됐어요.');
 
   await expect(
     completedResult(page).getByText('후보 A DEM', {

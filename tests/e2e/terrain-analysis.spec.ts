@@ -96,6 +96,10 @@ test('완료 응답을 보관하고 탭 전환 후에도 POST를 다시 실행�
   await expect(page.getByRole('region', { name: '고도 분석 결과', exact: true })).toBeVisible();
   const completedPanel = page.getByRole('region', { name: '고도 분석 결과', exact: true });
   await expect(completedPanel).toBeVisible();
+  const completionStatus = completedPanel.getByRole('status').filter({
+    hasText: '고도 분석이 완료됐어요.',
+  });
+  await expect(completionStatus).toHaveText('고도 분석이 완료됐어요.');
   await expect(completedPanel.getByText('테스트 DEM', { exact: true })).toBeVisible();
   await expect(completedPanel.getByText('30 m', { exact: true })).toBeVisible();
   await expect(completedPanel.getByText('25 m', { exact: true })).toBeVisible();
@@ -104,8 +108,10 @@ test('완료 응답을 보관하고 탭 전환 후에도 POST를 다시 실행�
   await expect(completedPanel).toBeVisible();
   await navigate(page, '7');
   await expect(completedPanel).toHaveCount(0);
+  await expect(completionStatus).toHaveCount(0);
   await navigate(page, '6');
   await expect(page.getByRole('region', { name: '고도 분석 결과', exact: true })).toBeVisible();
+  await expect(completionStatus).toHaveText('고도 분석이 완료됐어요.');
   expect(posts).toBe(1);
 });
 

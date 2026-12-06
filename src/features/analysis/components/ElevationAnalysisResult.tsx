@@ -46,6 +46,9 @@ export function ElevationAnalysisResult({
 
   return (
     <section aria-label="고도 분석 결과" className="terrain-analysis__result">
+      <p role="status" className="insights-note">
+        고도 분석이 완료됐어요.
+      </p>
       <h3 className="terrain-analysis__profile-title">고도 프로파일</h3>
 
       <Suspense
