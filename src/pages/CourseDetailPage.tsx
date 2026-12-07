@@ -132,6 +132,9 @@ function CourseDetailWorkspace() {
         lengthM={course.lengthM}
         estimatedSteps={course.estimatedSteps}
         stepLengthM={course.stepLengthM}
+        estimatedCaloriesKcal={course.estimatedCaloriesKcal}
+        calorieWeightKg={course.calorieWeightKg}
+        calorieMet={course.calorieMet}
         phase={analysis.phase}
         result={analysis.result}
         configured={terrainAnalysisConfig !== null}

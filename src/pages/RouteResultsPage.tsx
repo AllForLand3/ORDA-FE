@@ -191,6 +191,9 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
         lengthM={selectedRoute.lengthM}
         estimatedSteps={selectedRoute.estimatedSteps}
         stepLengthM={selectedRoute.stepLengthM}
+        estimatedCaloriesKcal={selectedRoute.estimatedCaloriesKcal}
+        calorieWeightKg={selectedRoute.calorieWeightKg}
+        calorieMet={selectedRoute.calorieMet}
         key={JSON.stringify([
           currentUser?.userId,
           state.request.mountainId,

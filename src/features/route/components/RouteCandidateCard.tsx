@@ -14,6 +14,8 @@ import type {
   RouteSearchCandidateView,
 } from '../types/route-candidate-view';
 import {
+  formatCalorieBasis,
+  formatEstimatedCalories,
   formatEstimatedSteps,
   formatStepLengthBasis,
   isValidEstimatedSteps,
@@ -79,6 +81,12 @@ export function RouteCandidateCard({
     ? formatStepLengthBasis(candidate.stepLengthM)
     : null;
 
+  const calorieBasis = formatCalorieBasis(
+    candidate.estimatedCaloriesKcal,
+    candidate.calorieWeightKg,
+    candidate.calorieMet,
+  );
+
   return (
     <Card
       aria-label={`${labelPrefix} ${index + 1}: ${candidate.name}`}
@@ -129,9 +137,16 @@ export function RouteCandidateCard({
           <dt>예상 걸음 수</dt>
           <dd>{formatEstimatedSteps(candidate.estimatedSteps)}</dd>
         </div>
+
+        <div>
+          <dt>예상 소모 칼로리</dt>
+          <dd>{formatEstimatedCalories(candidate.estimatedCaloriesKcal)}</dd>
+        </div>
       </dl>
 
       {stepLengthBasis ? <p className="route-candidate__step-basis">{stepLengthBasis}</p> : null}
+
+      {calorieBasis ? <p className="route-candidate__calorie-basis">{calorieBasis}</p> : null}
 
       {candidate.source === 'mock' ? (
         <div className="route-candidate__bottom">
