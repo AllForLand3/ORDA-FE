@@ -15,6 +15,9 @@ interface MyCourseCardProps {
   course: CourseListItem;
   detailHref: string;
   editHref: string;
+  onExport: () => void;
+  onDelete: () => void;
+  deletePending: boolean;
 }
 
 const savedDateFormatter = new Intl.DateTimeFormat('ko-KR', {
@@ -41,7 +44,14 @@ function countLabel(count: number | null | undefined, dataAvailable: boolean): s
   return dataAvailable && count != null ? `${count}곳` : '정보 없음';
 }
 
-export function MyCourseCard({ course, detailHref, editHref }: MyCourseCardProps) {
+export function MyCourseCard({
+  course,
+  detailHref,
+  editHref,
+  onExport,
+  onDelete,
+  deletePending,
+}: MyCourseCardProps) {
   const savedDate = course.savedAt ? new Date(course.savedAt) : null;
   const hasSavedDate = savedDate !== null && Number.isFinite(savedDate.getTime());
   const nearby = course.nearby;
@@ -155,8 +165,7 @@ export function MyCourseCard({ course, detailHref, editHref }: MyCourseCardProps
         </Link>
         <Button
           className="my-course-card__action my-course-card__action--standard"
-          disabled
-          title="파일 내보내기는 아직 제공하지 않습니다."
+          onClick={onExport}
           size="sm"
           variant="quiet"
         >
@@ -168,9 +177,8 @@ export function MyCourseCard({ course, detailHref, editHref }: MyCourseCardProps
           내보내기
         </Button>
         <Button
-          aria-disabled="true"
-          disabled
-          title="코스 상세 화면에서 삭제할 수 있습니다."
+          aria-disabled={deletePending}
+          onClick={onDelete}
           className="my-course-card__action my-course-card__action--danger"
           size="sm"
           variant="quiet"

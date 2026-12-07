@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('https://*.tile.openstreetmap.org/**', (route) => route.abort());
 });
 
-test('삭제 확인 취소·Escape는 요청하지 않고 성공 시 갱신된 목록으로 돌아간다', async ({ page }) => {
+test('목록에서 삭제를 취소할 수 있고 삭제 성공 시 목록이 갱신된다', async ({ page }) => {
   let deleted = false;
   let deletes = 0;
   await page.route(/\/api\/courses(?:\?.*)?$/, (route) => {
@@ -62,8 +62,7 @@ test('삭제 확인 취소·Escape는 요청하지 않고 성공 시 갱신된 �
         : { json: course, headers: { ETag: '"v1"' } },
     );
   });
-  await page.goto('/mountains');
-  await page.goto(path);
+  await page.goto('/my-courses');
   const remove = page.getByRole('button', { name: '삭제', exact: true });
   const dialog = page.getByRole('dialog', { name: '코스를 삭제할까요?' });
   await remove.click();

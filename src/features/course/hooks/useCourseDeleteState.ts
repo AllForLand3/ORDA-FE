@@ -10,7 +10,7 @@ import type { CourseSnapshot } from '../types/course';
 import { courseQueryKeys } from './useCourseQuery';
 import { useCourseSessionGuard } from './useCourseSessionGuard';
 
-export function useCourseDeleteState(backHref: string) {
+export function useCourseDeleteState(backHref?: string) {
   const accessToken = useAccessToken();
   const isCurrentSession = useCourseSessionGuard(accessToken);
   const queryClient = useQueryClient();
@@ -25,7 +25,7 @@ export function useCourseDeleteState(backHref: string) {
     mutationFn: ({ id, etag }: { id: string; etag: string }) => deleteCourse(id, etag),
     retry: false,
   });
-  const refresh = useMutation({ mutationFn: () => getCourse(courseId), retry: false });
+  const refresh = useMutation({ mutationFn: (id: string) => getCourse(id), retry: false });
   const pending = deletion.isPending || refresh.isPending;
 
   async function confirm() {
@@ -35,13 +35,16 @@ export function useCourseDeleteState(backHref: string) {
     try {
       await deletion.mutateAsync({ id: target.course.courseId, etag: target.etag });
       if (!isCurrentSession()) return;
-      await queryClient.cancelQueries({ queryKey: courseQueryKeys.detail(courseId, accessToken) });
+      const detailKey = courseQueryKeys.detail(target.course.courseId, accessToken);
+      await queryClient.cancelQueries({ queryKey: detailKey });
       if (!isCurrentSession()) return;
-      queryClient.removeQueries({ queryKey: courseQueryKeys.detail(courseId, accessToken) });
-      queryClient.removeQueries({
-        queryKey: courseQueryKeys.detail(target.course.courseId, accessToken),
-      });
-      navigate(backHref, { replace: true });
+      queryClient.removeQueries({ queryKey: detailKey });
+      if (backHref) {
+        navigate(backHref, { replace: true });
+      } else {
+        setTarget(null);
+        await queryClient.invalidateQueries({ queryKey: ['courses', 'list', accessToken] });
+      }
     } catch (error) {
       if (!isCurrentSession()) return;
       const code = axios.isAxiosError<ApiErrorResponse>(error)
@@ -70,9 +73,10 @@ export function useCourseDeleteState(backHref: string) {
     if (!isCurrentSession() || busy.current) return;
     busy.current = true;
     try {
-      const latest = await refresh.mutateAsync();
+      const id = target?.course.courseId ?? courseId;
+      const latest = await refresh.mutateAsync(id);
       if (!isCurrentSession()) return;
-      queryClient.setQueryData(courseQueryKeys.detail(courseId, accessToken), latest);
+      queryClient.setQueryData(courseQueryKeys.detail(id, accessToken), latest);
       setTarget(null);
       setNeedsRefresh(false);
       setFailure('');
@@ -86,8 +90,31 @@ export function useCourseDeleteState(backHref: string) {
     }
   }
 
+  async function openFromList(id: string) {
+    if (!isCurrentSession() || busy.current) return;
+    busy.current = true;
+    setFailure('');
+    setNeedsRefresh(false);
+    try {
+      const snapshot = await refresh.mutateAsync(id);
+      if (!isCurrentSession()) return;
+      if (!snapshot.etag) {
+        setFailure('삭제에 필요한 버전 정보를 확인할 수 없습니다. 잠시 후 다시 시도해주세요.');
+        return;
+      }
+      setTarget(snapshot);
+    } catch {
+      if (isCurrentSession()) {
+        setFailure('코스 정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.');
+      }
+    } finally {
+      busy.current = false;
+    }
+  }
+
   return {
     target,
+    openFromList,
     failure,
     needsRefresh,
     pending,

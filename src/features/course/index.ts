@@ -23,6 +23,7 @@ export type {
 export type { KeyPlaceItem, KeyPlaceListResponse } from './types/key-place';
 export { MyCoursesNavigation } from './components/MyCoursesNavigation';
 export { MyCoursesPanel } from './components/MyCoursesPanel';
+export { exportCourse } from './api/course';
 export { CourseDetailPanel } from './components/CourseDetailPanel';
 export { useMyCoursesState } from './hooks/useMyCoursesState';
 export { useCourseDetailState } from './hooks/useCourseDetailState';
