@@ -29,6 +29,10 @@ function toCourseDetailResponse(course: MockMyCourse): CourseDetailResponse {
     lengthM: course.distanceM,
     estimatedSteps: course.estimatedSteps,
     stepLengthM: course.stepLengthM,
+    estTimeMin: course.durationMinutes,
+    estimatedCaloriesKcal: course.estimatedCaloriesKcal,
+    calorieWeightKg: course.calorieWeightKg,
+    calorieMet: course.calorieMet,
   };
 }
 
