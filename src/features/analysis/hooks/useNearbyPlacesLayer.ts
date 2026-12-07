@@ -3,6 +3,7 @@ import { useEffect, useMemo } from 'react';
 import Feature from 'ol/Feature.js';
 import type { FeatureLike } from 'ol/Feature.js';
 import Point from 'ol/geom/Point.js';
+import LayerGroup from 'ol/layer/Group.js';
 import VectorLayer from 'ol/layer/Vector.js';
 import { transform } from 'ol/proj.js';
 import Cluster from 'ol/source/Cluster.js';
@@ -58,6 +59,11 @@ const ICON_STYLES: Record<NearbyPlaceKind, Style> = {
 
 /** 이 화면 거리(px) 안에 모여 겹치는 마커는 숫자 묶음으로 합친다. 마커 지름(26px)보다 조금 넓다. */
 const CLUSTER_DISTANCE_PX = 30;
+/**
+ * 이 확대 수준을 넘으면 묶지 않고 낱개로 그린다. 목록·묶음 선택 시 확대 수준(17)보다 낮아야
+ * 묶음을 눌렀을 때 항상 풀린다.
+ */
+const UNCLUSTER_ZOOM = 16.5;
 /** 묶음 Feature ID 앞에 붙인다. 뒤에는 묶음의 대표 항목 key가 온다. */
 const CLUSTER_ID_PREFIX = 'nearby-cluster:';
 
@@ -79,19 +85,15 @@ function cachedStyles(key: string, create: () => Style[]): Style[] {
 }
 
 /**
- * 흰 원 위에 항목 종류 아이콘을 올린다. 주의 구간은 테두리 색을 달리하고,
+ * 흰 원 위에 항목 대표 종류 아이콘을 올린다. 주의 태그가 하나라도 있으면 테두리 색을 달리하고,
  * 선택한 항목은 테두리를 강조하고 다른 항목보다 위에 그린다.
  */
-function placeStyles(kind: NearbyPlaceKind, selected: boolean): Style[] {
-  return cachedStyles(`place|${kind}|${selected}`, () => {
+function placeStyles(kind: NearbyPlaceKind, caution: boolean, selected: boolean): Style[] {
+  return cachedStyles(`place|${kind}|${caution}|${selected}`, () => {
     const zIndex = selected ? 20 : 10;
     const kindStyle = ICON_STYLES[kind].clone();
     kindStyle.setZIndex(zIndex + 1);
-    const stroke = selected
-      ? SELECTED_STROKE
-      : CAUTION_KINDS.has(kind)
-        ? CAUTION_STROKE
-        : DEFAULT_STROKE;
+    const stroke = selected ? SELECTED_STROKE : caution ? CAUTION_STROKE : DEFAULT_STROKE;
     return [
       new Style({
         image: new CircleStyle({
@@ -145,7 +147,8 @@ function representative(members: FeatureLike[]): FeatureLike {
 
 /**
  * 주변 정보 목록(시설·상세지점)의 위치를 지도에 표시하는 레이어. 레이어 객체는 한 번만 만들고 Feature만 바꾼다.
- * 멀리서 볼 때 가까이 모인 마커는 숫자 묶음으로 합치고, 확대하면 다시 나뉜다.
+ * 멀리서 볼 때(UNCLUSTER_ZOOM 이하) 가까이 모인 마커는 숫자 묶음 레이어로 합치고,
+ * 그보다 확대하면 같은 Feature를 낱개 레이어로 그린다.
  * 낱개 Feature ID는 목록 항목 key이고, 묶음 ID는 대표 항목 key에 묶음 표시를 붙인 값이다(parseNearbyFeatureId).
  * 위치가 없는 항목은 그리지 않는다.
  */
@@ -154,7 +157,7 @@ export function useNearbyPlacesLayer(
   selectedKey: string | null = null,
   filter: NearbyFilter = ALL_NEARBY_FILTER,
 ) {
-  const { layer, source } = useMemo(() => {
+  const { group, layers, source } = useMemo(() => {
     const source = new VectorSource<Feature<Point>>();
     const clusters = new Cluster({
       source,
@@ -168,10 +171,14 @@ export function useNearbyPlacesLayer(
         return cluster;
       },
     });
-    const layer = new VectorLayer({ source: clusters });
-    layer.set('name', 'nearby-places');
-    layer.set('clickable', true);
-    return { layer, source };
+    const clusterLayer = new VectorLayer({ source: clusters, maxZoom: UNCLUSTER_ZOOM });
+    const placeLayer = new VectorLayer({ source, minZoom: UNCLUSTER_ZOOM });
+    const layers = [clusterLayer, placeLayer];
+    // 지도 클릭은 실제 Feature를 가진 하위 레이어 기준으로 판단한다.
+    layers.forEach((layer) => layer.set('clickable', true));
+    const group = new LayerGroup({ layers });
+    group.set('name', 'nearby-places');
+    return { group, layers, source };
   }, []);
   // 목록과 같은 분류 필터를 적용해 목록에 보이는 항목만 지도에 그린다.
   const visiblePlaces = useMemo(
@@ -188,6 +195,7 @@ export function useNearbyPlacesLayer(
         geometry: new Point(transform(place.coordinates, API_PROJECTION, MAP_PROJECTION)),
         name: place.name,
         kind: place.kind,
+        caution: place.kinds.some((kind) => CAUTION_KINDS.has(kind)),
         distanceM: place.distanceM,
       });
       feature.setId(place.key);
@@ -199,18 +207,22 @@ export function useNearbyPlacesLayer(
   }, [source, visiblePlaces]);
 
   useEffect(() => {
-    layer.setStyle((feature) => {
+    const style = (feature: FeatureLike) => {
       const members = membersOf(feature);
       const selected = members.some((member) => member.getId() === selectedKey);
       if (members.length === 1) {
-        return placeStyles(members[0].get('kind') as NearbyPlaceKind, selected);
+        const [member] = members;
+        return placeStyles(
+          member.get('kind') as NearbyPlaceKind,
+          member.get('caution') === true,
+          selected,
+        );
       }
-      const caution = members.every((member) =>
-        CAUTION_KINDS.has(member.get('kind') as NearbyPlaceKind),
-      );
+      const caution = members.every((member) => member.get('caution') === true);
       return clusterStyles(members.length, caution, selected);
-    });
-  }, [layer, selectedKey]);
+    };
+    layers.forEach((layer) => layer.setStyle(style));
+  }, [layers, selectedKey]);
 
-  return layer;
+  return group;
 }

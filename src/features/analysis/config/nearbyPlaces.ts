@@ -118,6 +118,7 @@ export function formatDistanceFromStart(distanceM: number): string {
 export const VERIFY_STATUS_LABELS: Record<string, string> = {
   UNVERIFIED: '검수 전',
   VERIFIED: '검수 완료',
+  REJECTED: '검수 반려',
 };
 
 export const LOCATION_BASIS_LABELS: Record<string, string> = {

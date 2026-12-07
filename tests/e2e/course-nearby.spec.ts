@@ -131,18 +131,19 @@ test('경로 순으로 정렬하고 가까운 같은 종류 지점을 묶으며 
             detail: '나무계단',
             distanceM: 3,
             distanceFromStartM: 1500,
-            verifyStatus: 'UNVERIFIED',
+            verifyStatus: 'VERIFIED',
             tags: [{ tag: 'STAIR' }],
             geometry: { type: 'Point', coordinates: [126.95, 37.46] },
           },
           // 약 7m 떨어진 같은 계단의 끝 지점. 계단 하나로 묶는다.
+          // 대표 지점이 검수 완료여도 반려된 지점이 섞이면 묶음은 반려로 표시한다.
           {
             spotId: '22',
             sourceClass: '기타',
             detail: '나무계단 끝',
             distanceM: 6,
             distanceFromStartM: 1490,
-            verifyStatus: 'UNVERIFIED',
+            verifyStatus: 'REJECTED',
             tags: [{ tag: 'STAIR' }],
             geometry: { type: 'Point', coordinates: [126.95008, 37.46] },
           },
@@ -221,7 +222,10 @@ test('경로 순으로 정렬하고 가까운 같은 종류 지점을 묶으며 
   await expect(viewCard.getByText('산림청', { exact: true })).toBeVisible();
 
   await stairCard.getByText('상세 보기', { exact: true }).click();
-  await expect(stairCard.getByText('2곳 (30m 안의 같은 종류 지점)', { exact: true })).toBeVisible();
+  await expect(
+    stairCard.getByText('2곳 (서로 30m 이내로 이어진 같은 종류 지점)', { exact: true }),
+  ).toBeVisible();
+  await expect(stairCard.getByText('검수 반려', { exact: true })).toBeVisible();
   await expect(stairCard.getByText('나무계단 / 나무계단 끝', { exact: true })).toBeVisible();
   await expect(stairCard.getByText('계단 기타 메모', { exact: true })).toBeVisible();
 });

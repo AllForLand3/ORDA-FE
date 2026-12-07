@@ -7,7 +7,7 @@ import type { NearbyPlace } from '../hooks/useCourseNearby';
 
 /** 상세지점은 모두 산림청 등산로 상세지점 자료다. */
 const SPOT_PROVIDER = '산림청';
-const MERGE_NOTE = '30m 안의 같은 종류 지점';
+const MERGE_NOTE = '서로 30m 이내로 이어진 같은 종류 지점';
 
 interface NearbyPlaceDetailsProps {
   place: NearbyPlace;

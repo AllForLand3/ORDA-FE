@@ -139,18 +139,26 @@ function mergedSpot(members: NearbyPlace[]): NearbyPlace {
   );
   return {
     ...representative,
-    key: `spots-${ordered.map((member) => member.spotId).join('-')}`,
+    // key는 응답 순서와 상관없이 같은 지점 묶음이면 같도록 ID를 정렬해 만든다.
+    key: `spots-${ordered
+      .map((member) => String(member.spotId))
+      .sort()
+      .join('-')}`,
     kinds: KIND_PRIORITY.filter((kind) => ordered.some((member) => member.kinds.includes(kind))),
     spotIds: ordered.flatMap((member) => member.spotIds),
     name: `${NEARBY_KIND_LABELS[representative.kind]} ${ordered.length}곳`,
     memo: memos.length > 0 ? memos.join(' / ') : null,
     distanceFromStartM: fromStart.length > 0 ? Math.min(...fromStart) : null,
-    verifyStatus: ordered.every((member) => member.verifyStatus === 'VERIFIED')
-      ? 'VERIFIED'
-      : ordered.some((member) => member.verifyStatus === 'UNVERIFIED')
-        ? 'UNVERIFIED'
-        : representative.verifyStatus,
+    verifyStatus: mergedVerifyStatus(ordered),
   };
+}
+
+/** 묶음의 검수 상태는 가장 낮은 상태를 쓴다(거부 > 검수 전 > 확인 불가 > 검수 완료). */
+function mergedVerifyStatus(members: NearbyPlace[]): NearbyPlace['verifyStatus'] {
+  const statuses = members.map((member) => member.verifyStatus);
+  if (statuses.includes('REJECTED')) return 'REJECTED';
+  if (statuses.includes('UNVERIFIED')) return 'UNVERIFIED';
+  return statuses.every((status) => status === 'VERIFIED') ? 'VERIFIED' : null;
 }
 
 /**
