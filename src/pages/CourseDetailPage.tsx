@@ -55,8 +55,13 @@ function CourseDetailWorkspace() {
   const state = useCourseDetailState();
   const location = useLocation();
 
+  const refreshCourse = state.refreshCourse;
+
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRegionRef = useRef<HTMLElement>(null);
+
+  // 같은 분석 완료 결과로 상세 재조회를 반복하지 않는다.
+  const lastCourseRefreshKeyRef = useRef<string | null>(null);
 
   const [controller, setController] = useState<MapController | null>(null);
   const [isEditOpen, setEditOpen] = useState(false);
@@ -110,6 +115,39 @@ function CourseDetailWorkspace() {
       : null;
 
   const analysis = useTerrainAnalysis(currentUser?.userId, conditions);
+
+  useEffect(() => {
+    const result = analysis.result;
+
+    // 현재 조건의 완료 결과가 있을 때만 실제 코스 상세를 재조회한다.
+    if (state.isMock || !currentUser?.userId || analysis.phase !== 'done' || result === null) {
+      return;
+    }
+
+    const refreshKey = JSON.stringify([
+      currentUser.userId,
+      result.courseId,
+      result.revNo,
+      result.demId,
+      result.sampleIntervalM,
+      result.analysisId,
+      result.completedAt,
+    ]);
+
+    if (lastCourseRefreshKeyRef.current === refreshKey) {
+      return;
+    }
+
+    // 재조회로 다시 렌더링되기 전에 기록해 중복 요청을 막는다.
+    lastCourseRefreshKeyRef.current = refreshKey;
+
+    void refreshCourse({
+      // 분석 완료 전에 시작한 상세 요청이 있다면 취소하고 새로 조회한다.
+      cancelRefetch: true,
+      // 실패는 기존 코스 상세 오류 화면과 재시도 버튼에서 처리한다.
+      throwOnError: false,
+    });
+  }, [currentUser?.userId, state.isMock, analysis.phase, analysis.result, refreshCourse]);
 
   useEffect(() => {
     if (location.hash === '#course-detail-map') {

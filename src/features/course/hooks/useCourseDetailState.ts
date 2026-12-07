@@ -158,6 +158,9 @@ export function useCourseDetailState(editing = false) {
     isLoading: !mockDetail && !invalidId && query.isPending,
     isFetching: query.isFetching,
 
+    // 분석 완료 후 코스 상세와 ETag를 함께 다시 조회한다.
+    refreshCourse: query.refetch,
+
     retry: () => {
       if (isMockPreviewError) {
         setParams(
