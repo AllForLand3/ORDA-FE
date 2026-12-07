@@ -390,11 +390,11 @@ test('필수값·Unicode 길이를 검사하고 취소 시 입력 유실을 확�
   await save.click();
   await expect(page.getByText('코스 이름은 100자 이내로 입력해주세요.')).toBeVisible();
   expect(posts).toBe(0);
-  await page.getByRole('link', { name: '취소', exact: true }).click();
+  await page.getByRole('link', { name: '코스 가져오기', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: '가져오기를 나갈까요?' });
   await dialog.getByRole('button', { name: '계속 작성' }).click();
   await expect(name).toHaveValue('🌲'.repeat(101));
-  await page.getByRole('link', { name: '취소', exact: true }).click();
+  await page.getByRole('link', { name: '코스 가져오기', exact: true }).click();
   await dialog.getByRole('button', { name: '입력 버리고 나가기' }).click();
   await expect(page).toHaveURL(/\/my-courses$/);
 });
@@ -500,9 +500,25 @@ test('모바일 패널 위에 경로를 맞추고 지도 직접 조작 이후에
       .toBe(true);
   }
   await expectVisibleRoute();
-  const initialCenter = await map.getAttribute('data-map-center');
+  await expect
+    .poll(async () => {
+      const mapBox = await map.boundingBox();
+      const zoomBox = await map.locator('.ol-zoom').boundingBox();
+      const attributionBox = await map.locator('.ol-attribution').boundingBox();
+      if (!mapBox || !zoomBox || !attributionBox) return false;
+      const mapBottom = mapBox.y + mapBox.height;
+      const mapRight = mapBox.x + mapBox.width;
+      return (
+        Math.abs(zoomBox.x - mapBox.x - 16) < 2 &&
+        Math.abs(mapBottom - zoomBox.y - zoomBox.height - 16) < 2 &&
+        Math.abs(mapRight - attributionBox.x - attributionBox.width - 8) < 2 &&
+        Math.abs(mapBottom - attributionBox.y - attributionBox.height - 8) < 2
+      );
+    })
+    .toBe(true);
+  const initialMapSize = await map.getAttribute('data-map-size');
   await page.getByRole('button', { name: '패널 접기' }).click();
-  await expect.poll(() => map.getAttribute('data-map-center')).not.toBe(initialCenter);
+  await expect.poll(() => map.getAttribute('data-map-size')).not.toBe(initialMapSize);
   await page.getByRole('button', { name: '패널 펼치기' }).click();
   await expectVisibleRoute();
   await page.setViewportSize({ width: 390, height: 800 });
