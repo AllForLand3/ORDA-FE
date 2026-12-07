@@ -259,6 +259,264 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+function createCalorieGate() {
+  let release = () => {};
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { promise, release };
+}
+
+async function installCalorieRefreshMocks(
+  page: Page,
+  options: {
+    completion?: 'immediate' | 'polled' | 'existing';
+    failRefresh?: boolean;
+    missingCalories?: boolean;
+  } = {},
+) {
+  const deleteEtags: string[] = [];
+  const requests = {
+    detailGets: 0,
+    analysisPosts: 0,
+    analysisGets: 0,
+    deleteEtags,
+  };
+  const refreshGate = createCalorieGate();
+  const completionGate = createCalorieGate();
+  let completed = options.completion === 'existing';
+
+  await page.route('**/api/courses/6', async (route) => {
+    if (route.request().method() === 'DELETE') {
+      const etag = route.request().headers()['if-match'];
+      requests.deleteEtags.push(etag ?? '');
+      await route.fulfill(
+        etag === '"after-analysis"'
+          ? { status: 204 }
+          : { status: 412, json: { code: 'COURSE_EDIT_CONFLICT' } },
+      );
+      return;
+    }
+
+    expect(route.request().method()).toBe('GET');
+    expect(route.request().headers().authorization).toBe('Bearer e2e-access-token');
+    requests.detailGets += 1;
+    const attempt = requests.detailGets;
+    if (attempt > 1) {
+      await refreshGate.promise;
+    }
+    if (options.failRefresh && attempt === 2) {
+      await route.fulfill({
+        status: 503,
+        json: { code: 'COURSE_STATE_UNAVAILABLE', message: '상세 재조회 실패' },
+      });
+      return;
+    }
+
+    const refreshed = completed && attempt > 1;
+    const hasCalories = refreshed && !options.missingCalories;
+    await route.fulfill({
+      json: {
+        courseId: '6',
+        mountainId: '1',
+        courseName: '코스 6',
+        memo: '',
+        createType: 'IMPORT',
+        revNo: 1,
+        lengthM: 25,
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [126.96, 37.44],
+            [126.97, 37.45],
+          ],
+        },
+        estimatedSteps: 37,
+        stepLengthM: 0.68,
+        // FE는 분석 통계에서 재계산하지 않고 상세 응답 값을 그대로 표시해야 한다.
+        estTimeMin: hasCalories ? 60 : null,
+        estimatedCaloriesKcal: hasCalories ? 441 : null,
+        calorieWeightKg: 70,
+        calorieMet: 6,
+      },
+      headers: { ETag: refreshed ? '"after-analysis"' : '"before-analysis"' },
+    });
+  });
+
+  await page.route('**/api/courses/6/elevation-profile?*', (route) =>
+    route.fulfill(
+      completed ? { json: result } : { status: 404, json: { code: 'RESOURCE_NOT_FOUND' } },
+    ),
+  );
+  await page.route('**/api/courses/6/terrain-analyses', async (route) => {
+    requests.analysisPosts += 1;
+    if (options.completion === 'polled') {
+      await route.fulfill({ status: 202, json: running });
+      return;
+    }
+    completed = true;
+    await route.fulfill({ json: result });
+  });
+  await page.route('**/api/terrain-analyses/6', async (route) => {
+    requests.analysisGets += 1;
+    await completionGate.promise;
+    completed = true;
+    await route.fulfill({ json: result });
+  });
+
+  return { requests, refreshGate, completionGate };
+}
+
+function overviewCalories(page: Page) {
+  // 모달이 열린 동안에도 배경 상세의 데이터 갱신을 관찰한다.
+  return page
+    .locator('[aria-label="코스 요약 지표"] > div')
+    .filter({
+      has: page.getByText('예상 소모 칼로리', { exact: true }),
+    })
+    .locator('dd');
+}
+
+function walkingCalories(page: Page) {
+  return page
+    .getByLabel('보행 요약 지표', { exact: true })
+    .locator(':scope > div')
+    .filter({
+      has: page.getByText('예상 소모 칼로리', { exact: true }),
+    })
+    .getByRole('definition');
+}
+
+for (const completion of ['immediate', 'polled', 'existing'] as const) {
+  test(`분석 완료 후 상세를 한 번 재조회하고 최신 칼로리·ETag를 사용한다: ${completion}`, async ({
+    page,
+  }) => {
+    const mock = await installCalorieRefreshMocks(page, { completion });
+    try {
+      await page.goto('/my-courses/6');
+      await expect(overviewCalories(page)).toHaveText('정보 없음');
+
+      if (completion !== 'existing') {
+        await page.getByRole('button', { name: '고도 분석하기', exact: true }).click();
+      }
+      if (completion === 'polled') {
+        await expect(page.getByText('고도 분석이 진행 중이에요', { exact: true })).toBeVisible();
+        expect(mock.requests.detailGets).toBe(1);
+        mock.completionGate.release();
+      }
+
+      await expect.poll(() => mock.requests.detailGets).toBe(2);
+      // DONE 응답만으로 값을 만들지 않고 상세 응답을 기다린다.
+      await expect(walkingCalories(page)).toHaveText('정보 없음');
+      mock.refreshGate.release();
+      await expect(overviewCalories(page)).toHaveText('441 kcal');
+      await expect(walkingCalories(page)).toHaveText('441 kcal');
+
+      for (const name of ['주변 시설', '코스 비교', '지형 분석']) {
+        const tab = page.getByRole('tab', { name, exact: true });
+        await tab.click();
+        await expect(tab).toHaveAttribute('aria-selected', 'true');
+      }
+      await expect(walkingCalories(page)).toHaveText('441 kcal');
+      // 추가 요청이 없어야 하는 구간을 실제로 관찰해 재조회 루프를 감지한다.
+      await page.waitForTimeout(300);
+      expect(mock.requests.detailGets).toBe(2);
+      expect(mock.requests.analysisPosts).toBe(completion === 'existing' ? 0 : 1);
+
+      await page.getByRole('button', { name: '삭제', exact: true }).click();
+      await page.getByRole('dialog').getByRole('button', { name: '삭제하기', exact: true }).click();
+      await expect(page).toHaveURL('/my-courses');
+      expect(mock.requests.deleteEtags).toEqual(['"after-analysis"']);
+    } finally {
+      mock.completionGate.release();
+      mock.refreshGate.release();
+    }
+  });
+}
+
+test('분석 후 상세 재조회 실패는 자동 반복하지 않고 사용자 재시도로 복구한다', async ({ page }) => {
+  const mock = await installCalorieRefreshMocks(page, { failRefresh: true });
+  try {
+    await page.goto('/my-courses/6');
+    await page.getByRole('button', { name: '고도 분석하기', exact: true }).click();
+    await expect.poll(() => mock.requests.detailGets).toBe(2);
+    mock.refreshGate.release();
+
+    await expect(page.getByRole('alert')).toContainText('코스 정보에 문제가 있어요.');
+    await page.waitForTimeout(300);
+    expect(mock.requests.detailGets).toBe(2);
+    await page.getByRole('button', { name: '다시 시도', exact: true }).click();
+    await expect(overviewCalories(page)).toHaveText('441 kcal');
+    await expect(walkingCalories(page)).toHaveText('441 kcal');
+    await page.waitForTimeout(300);
+    expect(mock.requests.detailGets).toBe(3);
+    expect(mock.requests.analysisPosts).toBe(1);
+  } finally {
+    mock.refreshGate.release();
+  }
+});
+
+test('완료 후에도 상세 칼로리가 null이면 정보를 만들거나 재조회를 반복하지 않는다', async ({
+  page,
+}) => {
+  const mock = await installCalorieRefreshMocks(page, { missingCalories: true });
+  try {
+    await page.goto('/my-courses/6');
+    await page.getByRole('button', { name: '고도 분석하기', exact: true }).click();
+    await expect.poll(() => mock.requests.detailGets).toBe(2);
+    const refreshed = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/courses/6' &&
+        response.request().method() === 'GET',
+    );
+    mock.refreshGate.release();
+    await refreshed;
+    await expect(overviewCalories(page)).toHaveText('정보 없음');
+    await expect(walkingCalories(page)).toHaveText('정보 없음');
+    await page.getByRole('tab', { name: '지형 분석', exact: true }).click();
+    await expect(page.getByRole('region', { name: '고도 분석 결과', exact: true })).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(mock.requests.detailGets).toBe(2);
+    expect(mock.requests.analysisPosts).toBe(1);
+  } finally {
+    mock.refreshGate.release();
+  }
+});
+
+test('분석 완료 전에 연 삭제 확인창은 이전 ETag를 유지하고 충돌 후 자동 재시도하지 않는다', async ({
+  page,
+}) => {
+  const mock = await installCalorieRefreshMocks(page);
+  try {
+    await page.goto('/my-courses/6');
+    await page.getByRole('button', { name: '고도 분석하기', exact: true }).click();
+    await expect.poll(() => mock.requests.detailGets).toBe(2);
+    await page.getByRole('button', { name: '삭제', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: '코스를 삭제할까요?' });
+    await expect(dialog).toBeVisible();
+
+    mock.refreshGate.release();
+    // 확인창 뒤의 상세 데이터가 갱신된 후에도 확인 당시의 ETag로만 요청한다.
+    await expect(overviewCalories(page)).toHaveText('441 kcal');
+    await dialog.getByRole('button', { name: '삭제하기', exact: true }).click();
+    await expect(dialog.getByRole('alert')).toContainText(
+      '최신 내용을 확인한 뒤 다시 삭제해주세요.',
+    );
+    await page.waitForTimeout(300);
+    expect(mock.requests.deleteEtags).toEqual(['"before-analysis"']);
+    await expect(dialog.getByRole('button', { name: '삭제하기', exact: true })).toHaveCount(0);
+
+    await dialog.getByRole('button', { name: '최신 코스 확인', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await page.getByRole('button', { name: '삭제', exact: true }).click();
+    await dialog.getByRole('button', { name: '삭제하기', exact: true }).click();
+    await expect(page).toHaveURL('/my-courses');
+    expect(mock.requests.deleteEtags).toEqual(['"before-analysis"', '"after-analysis"']);
+  } finally {
+    mock.refreshGate.release();
+  }
+});
+
 // 아래 시나리오는 테스트 본문에서 공통 404 스텁보다 나중에 완료 응답을 등록한다.
 const probePath = '/tests/fixtures/terrainChartProbe.ts';
 

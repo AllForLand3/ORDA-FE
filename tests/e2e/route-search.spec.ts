@@ -1,5 +1,6 @@
 import { expect, isDomainApiRequest, test } from '../fixtures/authenticatedTest';
 import type { Page } from '@playwright/test';
+import { CALORIE_NOTICE, calorieCases } from '../fixtures/calorieCases';
 
 const SEARCH_URL = '/routes/results?mountainId=1&startNodeId=10&endNodeId=20';
 
@@ -15,6 +16,9 @@ const SUCCESS_RESPONSE = {
       estTimeMin: 52.0,
       estimatedSteps: 1815,
       stepLengthM: 0.68,
+      estimatedCaloriesKcal: 382,
+      calorieWeightKg: 70,
+      calorieMet: 6,
       ascentM: 152.4,
       descentM: 38.6,
       edgeIds: ['3', '7'],
@@ -34,6 +38,9 @@ const SUCCESS_RESPONSE = {
       estTimeMin: null,
       estimatedSteps: null,
       stepLengthM: null,
+      estimatedCaloriesKcal: null,
+      calorieWeightKg: 70,
+      calorieMet: 6,
       // 고도 자료가 없는 후보. 0으로 채우지 않는다.
       ascentM: null,
       descentM: null,
@@ -102,7 +109,7 @@ test('노드 ID가 있으면 경로 탐색 API 결과를 카드로 보여주고 
 
   const first = page.getByRole('article', { name: '경로 후보 1: 거리 우선 경로' });
   const firstMetrics = first.getByRole('definition');
-  await expect(firstMetrics).toHaveText(['1.23km', '52분', '152m', '약 1,815걸음']);
+  await expect(firstMetrics).toHaveText(['1.23km', '52분', '152m', '약 1,815걸음', '382 kcal']);
   await expect(first.getByText('한 걸음 68cm 기준', { exact: true })).toBeVisible();
   await expect(first.getByText(/계단 \d+곳|시설 \d+곳/)).toHaveCount(0);
   await expect(first.getByRole('button', { name: '코스 편집' })).toHaveCount(0);
@@ -110,6 +117,7 @@ test('노드 ID가 있으면 경로 탐색 API 결과를 카드로 보여주고 
   const second = page.getByRole('article', { name: '경로 후보 2: 거리 우선 경로' });
   await expect(second.getByRole('definition')).toHaveText([
     '860m',
+    '정보 없음',
     '정보 없음',
     '정보 없음',
     '정보 없음',
@@ -247,6 +255,7 @@ test('선택한 탐색 기준을 서버 코드로 보내고 기준별 후보 이
     '1시간 10분',
     '99m',
     '정보 없음',
+    '정보 없음',
   ]);
   await expect(gentle.locator('.route-candidate__step-basis')).toHaveCount(0);
   await expect(page.getByRole('note')).toHaveCount(0);
@@ -369,6 +378,37 @@ for (const scenario of walkingCases) {
       await expect(basis).toHaveCount(0);
     } else {
       await expect(basis).toHaveText(scenario.expectedBasis);
+    }
+  });
+}
+
+for (const scenario of calorieCases) {
+  test(`경로 후보 칼로리 표시: ${scenario.name}`, async ({ page }) => {
+    await mockRouteSearch(page, 200, {
+      ...SUCCESS_RESPONSE,
+      candidates: [
+        {
+          ...SUCCESS_RESPONSE.candidates[0],
+          estimatedCaloriesKcal: undefined,
+          calorieWeightKg: undefined,
+          calorieMet: undefined,
+          ...scenario.fields,
+        },
+      ],
+    });
+    await page.goto(SEARCH_URL);
+
+    const card = page.getByRole('article', { name: '경로 후보 1: 거리 우선 경로' });
+    const metric = card.locator('.route-candidate__metrics > div').filter({
+      has: page.getByText('예상 소모 칼로리', { exact: true }),
+    });
+    await expect(metric.getByRole('definition')).toHaveText(scenario.expectedCalories);
+
+    const basis = card.locator('.route-candidate__calorie-basis');
+    if (scenario.expectedBasis === null) {
+      await expect(basis).toHaveCount(0);
+    } else {
+      await expect(basis).toHaveText(`${scenario.expectedBasis} ${CALORIE_NOTICE}`);
     }
   });
 }
