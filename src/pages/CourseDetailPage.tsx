@@ -12,6 +12,8 @@ import {
   terrainAnalysisConfig,
   useTerrainAnalysis,
   useCourseNearby,
+  parseNearbyFeatureId,
+  useNearbyFilter,
   useNearbyPlacesLayer,
 } from '@/features/analysis';
 
@@ -73,12 +75,22 @@ function CourseDetailWorkspace() {
     setSelectedPlaceKey(place.key);
     if (place.coordinates) controller?.centerOn(place.coordinates, NEARBY_PLACE_ZOOM);
   };
+  // 지도 마커를 누르면 목록 항목을 강조한다. 숫자 묶음을 누르면 대표 항목으로 확대해 묶음을 푼다.
+  const selectPlaceFeature = (featureId: string) => {
+    const { placeKey, isCluster } = parseNearbyFeatureId(featureId);
+    const place = isCluster ? nearby.data?.places.find((item) => item.key === placeKey) : undefined;
+    if (place) selectPlace(place);
+    else setSelectedPlaceKey(placeKey);
+  };
   // 주변 시설 탭에서만 시설 위치를 지도에 표시한다.
+  // 목록 분류 필터와 지도 마커가 같은 필터를 쓴다.
+  const [nearbyFilter, setNearbyFilter] = useNearbyFilter();
   const nearbyLayer = useNearbyPlacesLayer(
     state.tab === 'facilities' && nearby.isSuccess && !nearby.isFetching
       ? nearby.data.places
       : undefined,
     selectedPlaceKey,
+    nearbyFilter,
   );
   // 지도는 레이어 배열이 바뀌면 다시 만들어지므로, 고정된 레이어 객체로 배열을 유지한다.
   const mapLayers = useMemo(
@@ -242,7 +254,7 @@ function CourseDetailWorkspace() {
                     initialCenter={null}
                     initialExtent={courseLayer.extent}
                     onControllerChange={setController}
-                    onFeatureClick={setSelectedPlaceKey}
+                    onFeatureClick={selectPlaceFeature}
                     targetRef={targetRef}
                   />
                 </div>
@@ -290,7 +302,9 @@ function CourseDetailWorkspace() {
                 ) : state.tab === 'facilities' ? (
                   <NearbyFacilitiesPanel
                     candidateName={course.courseName}
+                    filter={nearbyFilter}
                     nearby={nearby}
+                    onFilterChange={setNearbyFilter}
                     onSelectPlace={selectPlace}
                     selectedPlaceKey={selectedPlaceKey}
                   />
