@@ -142,12 +142,16 @@ test('후보마다 간선 목록으로 한 번 조회해 카드 수치와 주변
   );
 
   const region = await openFacilities(page);
+  // 목록은 시설과 상세지점(쉼터·계단 등)을 모두 보여 주므로 카드의 시설 수(3곳)와 다르다.
   await expect(region.getByRole('heading', { level: 2 })).toHaveText(
-    '거리 우선 경로 주변 시설 3곳',
+    '거리 우선 경로 주변 정보 4곳',
   );
-  await expect(region.getByText('경로 반경 200m · 경로에서 가까운 순')).toBeVisible();
-  // 화장실 수는 시설 자료 기준이며 상세지점 TOILET 태그를 더하지 않는다. 쉼터만 상세지점에서 온다.
+  await expect(region.getByText('경로 반경 200m', { exact: true })).toBeVisible();
+  await expect(region.getByText('경로에서 가까운 순', { exact: true })).toBeVisible();
+  // 화장실은 시설 자료 기준이며 상세지점 TOILET 태그로 항목을 만들지 않는다.
+  // 원본 분류가 '기타'인 계단 지점은 종류 이름(계단)으로 표시한다.
   await expect(region.getByRole('heading', { level: 3 })).toHaveText([
+    '계단',
     '관악산입구',
     '벤치',
     '공영주차장',
@@ -194,7 +198,7 @@ test('조회 오류는 카드에 수치를 채우지 않고 탭에서 수동 재
   fail = false;
   await region.getByRole('button', { name: '다시 시도' }).click();
   await expect(region.getByRole('heading', { level: 2 })).toHaveText(
-    '거리 우선 경로 주변 시설 3곳',
+    '거리 우선 경로 주변 정보 4곳',
   );
 });
 

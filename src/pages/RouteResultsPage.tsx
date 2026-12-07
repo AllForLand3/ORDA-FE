@@ -9,6 +9,8 @@ import {
   NearbyFacilitiesPanel,
   RouteTerrainAnalysisPanel,
   TerrainAnalysisPanel,
+  parseNearbyFeatureId,
+  useNearbyFilter,
   useNearbyPlacesLayer,
   useRouteNearby,
 } from '@/features/analysis';
@@ -145,11 +147,24 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
     }
   };
 
+  // 지도 마커를 누르면 목록 항목을 강조한다. 숫자 묶음을 누르면 대표 항목으로 확대해 묶음을 푼다.
+  const selectPlaceFeature = (featureId: string) => {
+    const { placeKey, isCluster } = parseNearbyFeatureId(featureId);
+    const place = isCluster
+      ? selectedNearby?.data?.places.find((item) => item.key === placeKey)
+      : undefined;
+    if (place) selectPlace(place);
+    else selectPlaceKey(placeKey);
+  };
+
+  // 목록 분류 필터와 지도 마커가 같은 필터를 쓴다.
+  const [nearbyFilter, setNearbyFilter] = useNearbyFilter();
   const nearbyLayer = useNearbyPlacesLayer(
     state.tab === 'facilities' && selectedNearby?.isSuccess
       ? selectedNearby.data.places
       : undefined,
     selectedPlaceKey,
+    nearbyFilter,
   );
 
   const layers = useMemo(() => [candidateLayer, nearbyLayer], [candidateLayer, nearbyLayer]);
@@ -209,7 +224,7 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
             fitObstructionRef={panelSurfaceRef}
             initialExtent={selectedExtent}
             onControllerChange={setController}
-            onFeatureClick={selectPlaceKey}
+            onFeatureClick={selectPlaceFeature}
             targetRef={mapContainerRef}
           />
         }
@@ -223,7 +238,9 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
                 <NearbyFacilitiesPanel
                   candidateName={selected.name}
                   key={selected.id}
+                  filter={nearbyFilter}
                   nearby={selectedNearby}
+                  onFilterChange={setNearbyFilter}
                   onSelectPlace={selectPlace}
                   selectedPlaceKey={selectedPlaceKey}
                 />

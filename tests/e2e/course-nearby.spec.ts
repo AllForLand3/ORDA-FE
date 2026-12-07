@@ -57,6 +57,10 @@ test.beforeEach(async ({ page }) => {
   await page.route(`**/api/courses/${id}/facilities?*`, (route) =>
     route.fulfill({ json: facilities }),
   );
+  // 상세지점 상세를 펼치면 기타 메모를 조회한다. 테스트마다 따로 정하지 않으면 메모 없음으로 둔다.
+  await page.route('**/api/trail-spots/*', (route) =>
+    route.fulfill({ json: { etc: null, tags: [] } }),
+  );
 });
 
 test('실제 ID·버전·반경으로 한 번 조회하고 집계·거리순·상세 지연 조회를 유지한다', async ({
@@ -71,8 +75,12 @@ test('실제 ID·버전·반경으로 한 번 조회하고 집계·거리순·�
     sourceGets++;
     return route.fulfill({ json: { facilityId: '61', source: { provider: '검증 제공기관' } } });
   });
+  await page.route('**/api/trail-spots/10', (route) =>
+    route.fulfill({ json: { spotId: '10', etc: '원본 기타 메모', tags: [] } }),
+  );
   await page.goto(`/my-courses/${id}`);
-  const counts = page.getByRole('definition');
+  // 코스 요약(걸음 수 등)의 '정보 없음'과 섞이지 않게 주변 집계 안에서만 찾는다.
+  const counts = page.getByLabel('코스 주변 집계').getByRole('definition');
   await expect(page.getByLabel('코스 주변 집계')).toContainText('계단 관련 지점2곳주변 시설3곳');
   await expect(counts.filter({ hasText: '정보 없음' })).toHaveCount(0);
   await page.getByRole('tab', { name: '주변 시설', exact: true }).click();
@@ -82,16 +90,21 @@ test('실제 ID·버전·반경으로 한 번 조회하고 집계·거리순·�
     '벤치',
     '실제 주차장',
   ]);
-  await expect(region).toContainText('경로 반경 200m · 경로에서 가까운 순');
+  await expect(region.getByRole('heading', { level: 2 })).toContainText('주변 정보 3곳');
+  await expect(region).toContainText('경로 반경 200m');
+  // 이전 응답처럼 출발 후 거리가 없으면 경로 순 정렬 없이 가까운 순만 안내한다.
+  await expect(region.getByText('경로에서 가까운 순', { exact: true })).toBeVisible();
+  await expect(region.getByRole('group', { name: '정렬' })).toHaveCount(0);
   await expect(region.getByText(partialNotice, { exact: true })).toHaveCount(0);
   expect(sourceGets).toBe(0);
-  await region.getByText('시설 상세 보기', { exact: true }).nth(1).click();
+  await region.getByText('상세 보기', { exact: true }).nth(1).click();
   await expect(region.getByText('원본 쉼터 메모', { exact: true })).toBeVisible();
+  await expect(region.getByText('원본 기타 메모', { exact: true })).toBeVisible();
   expect(sourceGets).toBe(0);
-  await region.getByText('시설 상세 보기', { exact: true }).first().click();
+  await region.getByText('상세 보기', { exact: true }).first().click();
   await expect(region.getByText('검증 제공기관', { exact: true })).toBeVisible();
   await expect(region.getByText('관악구 실제 주소', { exact: true })).toBeVisible();
-  await expect(region.getByText('10.9m', { exact: true })).toBeVisible();
+  await expect(region.locator('.nearby-facility-card').first()).toContainText('경로에서 10.9m');
   expect(sourceGets).toBe(1);
   expect(requests).toHaveLength(2);
   for (const request of requests) {
@@ -101,6 +114,116 @@ test('실제 ID·버전·반경으로 한 번 조회하고 집계·거리순·�
       radiusM: '200',
     });
   }
+});
+
+test('경로 순으로 정렬하고 가까운 같은 종류 지점을 묶으며 분류 필터·상세를 표시한다', async ({
+  page,
+}) => {
+  await page.route(`**/api/courses/${id}/spots?*`, (route) =>
+    route.fulfill({
+      json: {
+        ...base,
+        counts: { STAIR: 1, REST: 1, VIEW: 1 },
+        items: [
+          {
+            spotId: '20',
+            sourceClass: '기타',
+            detail: '나무계단',
+            distanceM: 3,
+            distanceFromStartM: 1500,
+            verifyStatus: 'UNVERIFIED',
+            tags: [{ tag: 'STAIR' }],
+            geometry: { type: 'Point', coordinates: [126.95, 37.46] },
+          },
+          // 약 7m 떨어진 같은 계단의 끝 지점. 계단 하나로 묶는다.
+          {
+            spotId: '22',
+            sourceClass: '기타',
+            detail: '나무계단 끝',
+            distanceM: 6,
+            distanceFromStartM: 1490,
+            verifyStatus: 'UNVERIFIED',
+            tags: [{ tag: 'STAIR' }],
+            geometry: { type: 'Point', coordinates: [126.95008, 37.46] },
+          },
+          {
+            spotId: '21',
+            sourceClass: '전망대',
+            detail: null,
+            distanceM: 30,
+            distanceFromStartM: 200,
+            verifyStatus: 'UNVERIFIED',
+            tags: [{ tag: 'VIEW' }, { tag: 'REST' }],
+          },
+        ],
+      },
+    }),
+  );
+  await page.route(`**/api/courses/${id}/facilities?*`, (route) =>
+    route.fulfill({
+      json: {
+        ...base,
+        counts: { TOILET: 1 },
+        items: [
+          {
+            facilityId: '63',
+            type: 'TOILET',
+            name: '주소 화장실',
+            address: '관악구 주소',
+            distanceM: 50,
+            distanceFromStartM: 800,
+            locationBasis: 'GEOCODE',
+            verifyStatus: 'UNVERIFIED',
+          },
+        ],
+      },
+    }),
+  );
+  const etcBySpot: Record<string, string | null> = {
+    '20': '계단 기타 메모',
+    '21': '전망대 기타 메모',
+    '22': null,
+  };
+  await page.route('**/api/trail-spots/*', (route) => {
+    const spotId = new URL(route.request().url()).pathname.split('/').pop() ?? '';
+    return route.fulfill({ json: { spotId, etc: etcBySpot[spotId] ?? null, tags: [] } });
+  });
+  const region = await openFacilities(page);
+  const names = region.getByRole('heading', { level: 3 });
+
+  await expect(region.getByRole('heading', { level: 2 })).toContainText('주변 정보 3곳');
+  await expect(names).toHaveText(['전망대', '주소 화장실', '계단 2곳']);
+  await expect(region.getByText('출발점부터 경로 순', { exact: true })).toBeVisible();
+  const viewCard = region.locator('.nearby-facility-card').filter({ hasText: '전망대' });
+  await expect(viewCard).toContainText('쉼터, 조망');
+  await expect(viewCard).toContainText('출발 후 200m · 경로에서 30m');
+  // 묶은 항목은 가장 앞선 출발 후 거리와 경로에서 가장 가까운 거리를 쓴다.
+  const stairCard = region.locator('.nearby-facility-card').nth(2);
+  await expect(stairCard).toContainText('출발 후 1.5km · 경로에서 3m');
+  await expect(
+    region.getByText('주소로 찾은 위치라 실제 위치와 다를 수 있어요.', { exact: true }),
+  ).toHaveCount(1);
+
+  // 한 지점이 쉼터·조망이면 편의시설과 조망·지점에 모두 센다.
+  await region.getByRole('button', { name: '편의시설 2' }).click();
+  await expect(names).toHaveText(['전망대', '주소 화장실']);
+  await region.getByRole('button', { name: '주의 구간 1' }).click();
+  await expect(names).toHaveText(['계단 2곳']);
+  await expect(region.getByRole('group', { name: '세부 분류' })).toHaveText('계단 1');
+  await region.getByRole('button', { name: '조망·지점 1' }).click();
+  await expect(names).toHaveText(['전망대']);
+  await region.getByRole('button', { name: '전체 3' }).click();
+  await expect(names).toHaveCount(3);
+
+  await viewCard.getByText('상세 보기', { exact: true }).click();
+  await expect(viewCard.getByText('전망대 기타 메모', { exact: true })).toBeVisible();
+  await expect(viewCard.getByText('검수 전', { exact: true })).toBeVisible();
+  await expect(viewCard.getByText('산림청', { exact: true })).toBeVisible();
+
+  await stairCard.getByText('상세 보기', { exact: true }).click();
+  await expect(stairCard.getByText('2곳 (30m 안의 같은 종류 지점)', { exact: true })).toBeVisible();
+  await expect(stairCard.getByText('나무계단 / 나무계단 끝', { exact: true })).toBeVisible();
+  await expect(stairCard.getByText('계단 기타 메모', { exact: true })).toBeVisible();
 });
 
 for (const available of [true, false]) {
@@ -169,7 +292,7 @@ for (const [status, code, title] of [
     );
     const region = await openFacilities(page);
     await expect(region.getByRole('alert')).toContainText(title);
-    await expect(region.getByRole('heading', { name: /주변 시설 0곳/ })).toHaveCount(0);
+    await expect(region.getByRole('heading', { name: /주변 정보 0곳/ })).toHaveCount(0);
     failed = false;
     await region.getByRole('button', { name: '다시 시도', exact: true }).click();
     await expect(region.getByRole('heading', { level: 3 })).toHaveCount(3);
@@ -270,7 +393,7 @@ test('계정 전환 중 이전 결과를 숨기고 같은 코스 ID도 새 세�
   );
   const region = await openFacilities(page);
   await expect(region.getByRole('heading', { name: 'A 시설' })).toBeVisible();
-  const sourceToggle = region.getByText('시설 상세 보기', { exact: true }).first();
+  const sourceToggle = region.getByText('상세 보기', { exact: true }).first();
   await sourceToggle.click();
   await expect(region.getByText('A 제공기관', { exact: true })).toBeVisible();
   await sourceToggle.click();
@@ -333,7 +456,7 @@ for (const width of [360, 440, 1024]) {
     await page.setViewportSize({ width, height: 900 });
     const region = await openFacilities(page);
     await expect(region.getByRole('heading', { level: 3 })).toHaveCount(3);
-    await region.getByText('시설 상세 보기', { exact: true }).nth(1).click();
+    await region.getByText('상세 보기', { exact: true }).nth(1).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );
