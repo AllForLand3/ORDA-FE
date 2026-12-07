@@ -7,6 +7,7 @@ export default defineConfig({
     '**/terrain-analysis.spec.ts',
     '**/terrain-analysis-recovery.spec.ts',
     '**/course-detail-api.spec.ts',
+    '**/route-elevation.spec.ts',
   ],
   fullyParallel: true,
   workers: 2,

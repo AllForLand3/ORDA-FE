@@ -13,6 +13,11 @@ import type {
   RouteCandidateNearbyCounts,
   RouteSearchCandidateView,
 } from '../types/route-candidate-view';
+import {
+  formatEstimatedSteps,
+  formatStepLengthBasis,
+  isValidEstimatedSteps,
+} from '@/shared/walkingMetrics';
 
 interface RouteCandidateCardProps {
   candidate: MockRouteCandidate | RouteSearchCandidateView;
@@ -40,6 +45,12 @@ function formatDuration(durationMinutes: number | null) {
   return hours ? `${hours}시간 ${minutes}분` : `${minutes}분`;
 }
 
+function formatElevation(elevationM: number | null) {
+  // API 단위는 m다. 거리 표시처럼 정수 m로 반올림한다.
+  if (elevationM === null || !Number.isFinite(elevationM)) return MISSING_VALUE;
+  return `${Math.round(elevationM)}m`;
+}
+
 /** 계단·시설 수를 표시한다. 자료가 없거나 조회 전(null)이면 0이 아니라 '정보 없음'으로 둔다. */
 function formatCount(count: number | null) {
   return count === null ? MISSING_VALUE : `${count}곳`;
@@ -49,7 +60,7 @@ function getRouteSearchMetrics(candidate: RouteSearchCandidateView) {
   return [
     { label: '거리', value: formatDistance(candidate.distanceM) },
     { label: '예상 시간', value: formatDuration(candidate.durationMinutes) },
-    { label: '누적 상승', value: MISSING_VALUE },
+    { label: '누적 상승', value: formatElevation(candidate.ascentM) },
   ];
 }
 
@@ -64,6 +75,9 @@ export function RouteCandidateCard({
 }: RouteCandidateCardProps) {
   const isMock = candidate.source === 'mock';
   const labelPrefix = isMock ? '예시 코스' : '경로 후보';
+  const stepLengthBasis = isValidEstimatedSteps(candidate.estimatedSteps)
+    ? formatStepLengthBasis(candidate.stepLengthM)
+    : null;
 
   return (
     <Card
@@ -110,7 +124,14 @@ export function RouteCandidateCard({
             <dd>{metric.value}</dd>
           </div>
         ))}
+
+        <div>
+          <dt>예상 걸음 수</dt>
+          <dd>{formatEstimatedSteps(candidate.estimatedSteps)}</dd>
+        </div>
       </dl>
+
+      {stepLengthBasis ? <p className="route-candidate__step-basis">{stepLengthBasis}</p> : null}
 
       {candidate.source === 'mock' ? (
         <div className="route-candidate__bottom">

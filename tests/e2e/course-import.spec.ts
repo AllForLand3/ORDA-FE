@@ -43,6 +43,7 @@ async function routePixelBounds(page: Page) {
     let top = Infinity;
     let bottom = -Infinity;
     for (const canvas of canvases) {
+      if (!(canvas instanceof HTMLCanvasElement)) continue;
       const context = canvas.getContext('2d');
       if (!context) continue;
       const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;

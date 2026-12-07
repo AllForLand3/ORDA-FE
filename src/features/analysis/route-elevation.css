@@ -1,0 +1,16 @@
+.route-elevation-panel .terrain-analysis__metrics > div {
+  border-left: 0;
+  border-top: 0;
+}
+
+.route-elevation-panel .terrain-analysis__metrics > div:first-child {
+  grid-column: auto;
+}
+
+.route-elevation-panel .terrain-analysis__metrics > div:nth-child(n + 3) {
+  border-top: 1px solid var(--color-border-default);
+}
+
+.route-elevation-panel .terrain-analysis__metrics > div:nth-child(even) {
+  border-left: 1px solid var(--color-border-default);
+}

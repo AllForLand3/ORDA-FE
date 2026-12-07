@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 
 import { Button, Tabs } from '@/components/ui';
 
@@ -9,13 +10,11 @@ import { RouteCandidateCard } from './RouteCandidateCard';
 
 interface RouteSearchResultsPanelProps {
   state: ReturnType<typeof useRouteSearchResultsState>;
-  // 주변 시설 탭 내용. 페이지에서 조합해 넘기며, 없으면 미연결 안내를 표시한다.
+  terrainContent?: ReactNode;
   facilitiesContent?: ReactNode;
-  // 후보 ID별 계단·시설 수. 전달된 후보만 카드에 표시한다.
   nearbyCountsById?: ReadonlyMap<string, RouteCandidateNearbyCounts>;
 }
 
-// 지형 분석은 경로 탐색 결과와 아직 연결되지 않았다. 예시 수치를 보여주지 않는다.
 function NotConnectedNotice({ title }: { title: string }) {
   return (
     <div className="route-results-state" role="status">
@@ -50,6 +49,7 @@ function RouteSearchStatus({ state }: Pick<RouteSearchResultsPanelProps, 'state'
     <div className="route-results-state" role="alert">
       <strong>{message.title}</strong>
       <p>{message.description}</p>
+
       {message.retryable ? (
         <Button onClick={state.retry} size="sm" variant="secondary">
           다시 시도
@@ -59,9 +59,10 @@ function RouteSearchStatus({ state }: Pick<RouteSearchResultsPanelProps, 'state'
   );
 }
 
-/** 탐색 결과 패널. 주변 시설 탭은 탐색이 끝난 뒤에만 페이지에서 받은 내용을 표시한다. */
+/** 분석·시설 내용은 페이지에서 조합해 전달한다. */
 export function RouteSearchResultsPanel({
   state,
+  terrainContent,
   facilitiesContent,
   nearbyCountsById,
 }: RouteSearchResultsPanelProps) {
@@ -89,21 +90,41 @@ export function RouteSearchResultsPanel({
   return (
     <div className="route-results-panel">
       <header className="route-results-panel__intro">
-        <h1>경로 탐색 결과</h1>
+        <div className="route-results-panel__heading">
+          <h1>경로 탐색 결과</h1>
+          <Link className="orda-button orda-button--secondary orda-button--sm" to={state.setupHref}>
+            조건 변경
+          </Link>
+        </div>
         <p>
           {state.status === 'ready'
-            ? `${state.candidateViews.length}개 경로 후보 · 거리와 예상 시간은 서버 탐색 결과입니다.`
+            ? `${state.candidateViews.length}개 경로 후보 · 거리, 예상 시간, 누적 상승은 서버 탐색 결과입니다.`
             : '출발·도착 노드 ID로 요청한 경로 탐색 결과입니다.'}
         </p>
+        {state.mergedConditionLabels.length ? (
+          <p role="note">
+            {`${state.mergedConditionLabels.join(', ')} 경로가 다른 후보와 같아 하나로 보여드려요.`}
+          </p>
+        ) : null}
       </header>
+
       <Tabs
         ariaLabel="경로 탐색 결과 정보"
         items={[
-          { value: 'compare', label: '코스 비교', content: comparison },
+          {
+            value: 'compare',
+            label: '코스 비교',
+            content: comparison,
+          },
           {
             value: 'terrain',
             label: '지형 분석',
-            content: state.tab === 'terrain' ? <NotConnectedNotice title="지형 분석" /> : null,
+            content:
+              state.tab !== 'terrain' ? null : state.status !== 'ready' ? (
+                <RouteSearchStatus state={state} />
+              ) : (
+                (terrainContent ?? <NotConnectedNotice title="지형 분석" />)
+              ),
           },
           {
             value: 'facilities',

@@ -58,7 +58,7 @@ test('코스 이름·메모를 저장하고 초기화·재진입 시 마지막 �
   const memo = page.getByRole('textbox', { name: '메모', exact: true });
   const save = page.getByRole('button', { name: '저장', exact: true });
   await expect(name).toHaveValue(courseListDetail.courseName);
-  await expect(memo).toHaveValue(courseListDetail.memo);
+  await expect(memo).toHaveValue(courseListDetail.memo ?? '');
   await name.fill(' ');
   await save.click();
   await expect(name).toHaveAttribute('aria-invalid', 'true');
