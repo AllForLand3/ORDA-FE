@@ -77,6 +77,10 @@ export function useCourseDeleteState(backHref?: string) {
       const latest = await refresh.mutateAsync(id);
       if (!isCurrentSession()) return;
       queryClient.setQueryData(courseQueryKeys.detail(id, accessToken), latest);
+      if (!backHref) {
+        await queryClient.invalidateQueries({ queryKey: ['courses', 'list', accessToken] });
+        if (!isCurrentSession()) return;
+      }
       setTarget(null);
       setNeedsRefresh(false);
       setFailure('');

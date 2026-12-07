@@ -217,6 +217,23 @@ test('다운로드 실패를 안내하고 재시도 시 기본 파일명을 사�
   expect(attempts).toBe(2);
 });
 
+test('다운로드 권한 오류는 연결 실패와 구분하고 재시도를 막는다', async ({ page }) => {
+  await page.route('**/api/courses/' + courseListDetail.courseId + '/export', (route) =>
+    route.fulfill({ status: 403, json: { status: 403, code: 'FORBIDDEN' } }),
+  );
+  await page.goto('/my-courses');
+  await page
+    .getByRole('article', { name: courseListDetail.courseName })
+    .getByRole('button', { name: '내보내기', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', { name: '다운로드 하시겠습니까?' });
+  const download = dialog.getByRole('button', { name: '다운로드', exact: true });
+  await download.click();
+  await expect(dialog.getByRole('alert')).toHaveText('이 코스를 다운로드할 권한이 없어요.');
+  await expect(download).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: '다시 시도' })).toHaveCount(0);
+});
+
 for (const viewport of [
   { width: 360, height: 800 },
   { width: 390, height: 844 },
