@@ -7,27 +7,48 @@ import type { GeoJsonPosition } from '@/shared/types/geojson';
 
 import type {
   CourseNearbyParams,
+  LocationBasis,
   NearbyFacilitiesGroup,
   NearbySpotsGroup,
   PointGeometry,
+  VerifyStatus,
 } from '../types/nearby';
+import { KIND_PRIORITY, NEARBY_KIND_LABELS, SPOT_TAG_KINDS } from '../config/nearbyPlaces';
+import type { NearbyPlaceKind } from '../config/nearbyPlaces';
+
+export type { NearbyPlaceKind } from '../config/nearbyPlaces';
 
 /** 주변 조회 기본 반경(m). BE 기본값과 같다. */
 export const DEFAULT_NEARBY_RADIUS_M = 200;
 
-export type NearbyPlaceKind = 'TOILET' | 'PARKING' | 'SHELTER';
-
-/** 주변 시설 탭에 표시하는 항목. 화면에서는 화장실·주차장(시설)과 쉼터(상세지점)를 함께 보여 준다. */
+/**
+ * 주변 정보 탭에 표시하는 항목. 화장실·주차장(시설)과 산림청 상세지점(쉼터·계단·급경사 등)을 함께 보여 준다.
+ * 상세지점 하나에 태그가 여러 개면 항목은 하나이고, kinds에 모든 종류를 담는다.
+ * 서로 가까운 같은 종류 상세지점(예: 계단 시작·중간·끝)은 항목 하나로 묶고 spotIds에 모두 담는다.
+ */
 export interface NearbyPlace {
   key: string;
+  /** 아이콘·이름에 쓰는 대표 종류. */
   kind: NearbyPlaceKind;
-  /** 화장실·주차장의 BE 시설 ID. 쉼터(상세지점)는 null이다. */
+  /** 분류 필터에 쓰는 모든 종류. 대표 종류가 첫 번째다. */
+  kinds: readonly NearbyPlaceKind[];
+  /** 화장실·주차장의 BE 시설 ID. 상세지점은 null이다. */
   facilityId: string | null;
+  /** 대표 상세지점 ID. 시설은 null이다. */
+  spotId: string | null;
+  /** 이 항목으로 묶은 상세지점 ID 전체. 대표 지점이 첫 번째이고, 시설은 빈 배열이다. */
+  spotIds: readonly string[];
   name: string;
   address: string | null;
-  /** 산림청 상세지점 원본 메모. 시설은 null이다. */
+  /** 산림청 상세지점 원본 메모. 묶은 지점의 메모를 모두 잇는다. 시설은 null이다. */
   memo: string | null;
+  /** 경로선에서 떨어진 거리(m). 묶은 지점 중 가장 가까운 값이다. */
   distanceM: number;
+  /** 출발점에서 경로를 따라 간 거리(m). 묶은 지점 중 가장 앞선 값이다. 이전 서버 응답이거나 값이 잘못되면 null이다. */
+  distanceFromStartM: number | null;
+  /** 시설 위치 기준. 상세지점은 null이다. */
+  locationBasis: LocationBasis | null;
+  verifyStatus: VerifyStatus | null;
   /** EPSG:4326 [경도, 위도]. 위치가 없거나 잘못되면 null이며 지도에 표시하지 않는다. */
   coordinates: GeoJsonPosition | null;
 }
@@ -81,6 +102,95 @@ function lonLat(geometry: PointGeometry | null | undefined): GeoJsonPosition | n
     : null;
 }
 
+/** 0 이상의 유한한 거리만 쓴다. 값이 없거나 잘못되면 임의 값으로 채우지 않고 null로 둔다. */
+function meters(value: number | null | undefined): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+/** 상세지점 태그를 화면 종류로 바꾸고 대표 종류가 앞에 오도록 정렬한다. 쓰지 않는 태그는 버린다. */
+function spotKinds(tags: readonly string[]): NearbyPlaceKind[] {
+  const kinds = new Set(tags.map((tag) => SPOT_TAG_KINDS.get(tag)));
+  return KIND_PRIORITY.filter((kind) => kinds.has(kind));
+}
+
+/** 같은 종류 상세지점을 하나로 묶는 최대 간격(m). 계단처럼 한 시설을 여러 점으로 찍은 자료를 정리한다. */
+const MERGE_DISTANCE_M = 30;
+const EARTH_RADIUS_M = 6371008.8;
+
+/** 두 [경도, 위도] 사이의 지표 거리(m). 수십 m 비교용이라 평면 근사로 충분하다. */
+function groundDistanceM(a: GeoJsonPosition, b: GeoJsonPosition): number {
+  const radian = Math.PI / 180;
+  const x = (b[0] - a[0]) * radian * Math.cos(((a[1] + b[1]) / 2) * radian);
+  const y = (b[1] - a[1]) * radian;
+  return Math.hypot(x, y) * EARTH_RADIUS_M;
+}
+
+function byRouteDistance(a: NearbyPlace, b: NearbyPlace): number {
+  return a.distanceM - b.distanceM || a.key.localeCompare(b.key);
+}
+
+/** 묶은 지점들을 항목 하나로 합친다. 대표 지점은 경로에서 가장 가까운 지점이다. */
+function mergedSpot(members: NearbyPlace[]): NearbyPlace {
+  const [representative] = [...members].sort(byRouteDistance);
+  const ordered = [representative, ...members.filter((member) => member !== representative)];
+  const memos = [...new Set(ordered.flatMap((member) => (member.memo ? [member.memo] : [])))];
+  const fromStart = ordered.flatMap((member) =>
+    member.distanceFromStartM === null ? [] : [member.distanceFromStartM],
+  );
+  return {
+    ...representative,
+    key: `spots-${ordered.map((member) => member.spotId).join('-')}`,
+    kinds: KIND_PRIORITY.filter((kind) => ordered.some((member) => member.kinds.includes(kind))),
+    spotIds: ordered.flatMap((member) => member.spotIds),
+    name: `${NEARBY_KIND_LABELS[representative.kind]} ${ordered.length}곳`,
+    memo: memos.length > 0 ? memos.join(' / ') : null,
+    distanceFromStartM: fromStart.length > 0 ? Math.min(...fromStart) : null,
+    verifyStatus: ordered.every((member) => member.verifyStatus === 'VERIFIED')
+      ? 'VERIFIED'
+      : ordered.some((member) => member.verifyStatus === 'UNVERIFIED')
+        ? 'UNVERIFIED'
+        : representative.verifyStatus,
+  };
+}
+
+/**
+ * 대표 종류가 같고 서로 MERGE_DISTANCE_M 이내로 이어지는 상세지점을 하나로 묶는다.
+ * 위치가 없는 지점은 거리를 잴 수 없어 묶지 않는다.
+ */
+function mergeNearbySpots(spots: NearbyPlace[]): NearbyPlace[] {
+  const parent = spots.map((_, index) => index);
+  const root = (index: number): number => {
+    while (parent[index] !== index) {
+      parent[index] = parent[parent[index]];
+      index = parent[index];
+    }
+    return index;
+  };
+  spots.forEach((a, i) => {
+    for (let j = i + 1; j < spots.length; j++) {
+      const b = spots[j];
+      if (
+        a.kind === b.kind &&
+        a.coordinates &&
+        b.coordinates &&
+        groundDistanceM(a.coordinates, b.coordinates) <= MERGE_DISTANCE_M
+      ) {
+        parent[root(j)] = root(i);
+      }
+    }
+  });
+
+  const groups = new Map<number, NearbyPlace[]>();
+  spots.forEach((spot, index) => {
+    const members = groups.get(root(index)) ?? [];
+    members.push(spot);
+    groups.set(root(index), members);
+  });
+  return [...groups.values()].map((members) =>
+    members.length === 1 ? members[0] : mergedSpot(members),
+  );
+}
+
 /** 상세지점·시설 조회 결과를 화면용 요약으로 정리한다. 코스(I-01·I-02)와 경로 후보 조회가 함께 쓴다. */
 export function toNearbySummary(
   radiusM: number,
@@ -92,32 +202,52 @@ export function toNearbySummary(
   const parking = facilities.dataAvailable ? (facilities.counts.PARKING ?? 0) : null;
   const shelter = spots.dataAvailable ? (spots.counts.REST ?? 0) : null;
 
-  const places: NearbyPlace[] = [
-    ...(facilities.dataAvailable ? facilities.items : []).map((item) => ({
+  const facilityPlaces: NearbyPlace[] = (facilities.dataAvailable ? facilities.items : []).map(
+    (item) => ({
       key: `facility-${item.facilityId}`,
       kind: item.type,
+      kinds: [item.type],
       facilityId: item.facilityId,
+      spotId: null,
+      spotIds: [],
       name: item.name ?? (item.type === 'TOILET' ? '이름 없는 화장실' : '이름 없는 주차장'),
       address: item.address,
       memo: null,
       distanceM: item.distanceM,
+      distanceFromStartM: meters(item.distanceFromStartM),
+      locationBasis: item.locationBasis ?? null,
+      verifyStatus: item.verifyStatus ?? null,
       coordinates: lonLat(item.geometry),
-    })),
-    // 산림청 지점은 이름이 없어 원본 분류명(예: 벤치)을 이름으로 쓰고 메모는 상세에 둔다.
-    // 원본 분류 '기타'는 이름으로 의미가 없으므로 시설 유형명(쉼터)으로 표시한다.
-    ...(spots.dataAvailable ? spots.items : [])
-      .filter((item) => item.tags.some((tag) => tag.tag === 'REST'))
-      .map((item) => ({
+    }),
+  );
+  // 산림청 지점은 이름이 없어 원본 분류명(예: 벤치)을 이름으로 쓰고 메모는 상세에 둔다.
+  // 원본 분류 '기타'는 이름으로 의미가 없으므로 대표 종류명(예: 계단)으로 표시한다.
+  const spotPlaces: NearbyPlace[] = (spots.dataAvailable ? spots.items : []).flatMap((item) => {
+    const kinds = spotKinds(item.tags.map((tag) => tag.tag));
+    if (kinds.length === 0) return [];
+    return [
+      {
         key: `spot-${item.spotId}`,
-        kind: 'SHELTER' as const,
+        kind: kinds[0],
+        kinds,
         facilityId: null,
-        name: item.sourceClass && item.sourceClass !== '기타' ? item.sourceClass : '쉼터',
+        spotId: item.spotId,
+        spotIds: [item.spotId],
+        name:
+          item.sourceClass && item.sourceClass !== '기타'
+            ? item.sourceClass
+            : NEARBY_KIND_LABELS[kinds[0]],
         address: null,
         memo: item.detail,
         distanceM: item.distanceM,
+        distanceFromStartM: meters(item.distanceFromStartM),
+        locationBasis: null,
+        verifyStatus: item.verifyStatus ?? null,
         coordinates: lonLat(item.geometry),
-      })),
-  ].sort((a, b) => a.distanceM - b.distanceM || a.key.localeCompare(b.key));
+      },
+    ];
+  });
+  const places = [...facilityPlaces, ...mergeNearbySpots(spotPlaces)].sort(byRouteDistance);
 
   return {
     radiusM,

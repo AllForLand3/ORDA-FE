@@ -7,6 +7,7 @@ import type {
   NearbySpotsResponse,
   RouteNearbyRequest,
   RouteNearbyResponse,
+  TrailSpotDetailResponse,
 } from '../types/nearby';
 
 export async function getCourseSpots(
@@ -43,6 +44,19 @@ export async function getRouteNearby(
   const response = await apiClient.post<RouteNearbyResponse>('/routes/nearby', request, {
     signal,
   });
+
+  return response.data;
+}
+
+/** 상세지점 상세(I-03). 원본 기타 메모를 확인한다. */
+export async function getTrailSpot(
+  spotId: string,
+  signal?: AbortSignal,
+): Promise<TrailSpotDetailResponse> {
+  const response = await apiClient.get<TrailSpotDetailResponse>(
+    `/trail-spots/${encodeURIComponent(spotId)}`,
+    { signal },
+  );
 
   return response.data;
 }
