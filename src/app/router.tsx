@@ -1,4 +1,3 @@
-
 import { createBrowserRouter } from 'react-router-dom';
 
 import { ProtectedRoute, PublicOnlyRoute } from '@/features/auth';

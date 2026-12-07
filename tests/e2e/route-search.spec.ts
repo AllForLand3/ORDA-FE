@@ -1,6 +1,11 @@
 import { expect, isDomainApiRequest, test } from '../fixtures/authenticatedTest';
 import type { Page } from '@playwright/test';
 import { CALORIE_NOTICE, calorieCases } from '../fixtures/calorieCases';
+import { mockRouteMountain } from '../fixtures/routeMountain';
+
+test.beforeEach(async ({ page }) => {
+  await mockRouteMountain(page);
+});
 
 const SEARCH_URL = '/routes/results?mountainId=1&startNodeId=10&endNodeId=20';
 

@@ -7,6 +7,7 @@ import type {
 import type { RouteSearchResponse } from '../../src/features/route/types/route-search';
 import type { GeoJsonLineString } from '../../src/shared/types/geojson';
 import { expect, test } from '../fixtures/authenticatedTest';
+import { mockRouteMountain } from '../fixtures/routeMountain';
 
 const SEARCH_URL = '/routes/results?mountainId=1&startNodeId=10&endNodeId=20';
 
@@ -224,6 +225,7 @@ async function readChart(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
+  await mockRouteMountain(page);
   await page.route('https://*.tile.openstreetmap.org/**', (route) => route.abort());
 
   await page.route('**/api/routes/search', (route) => route.fulfill({ json: SEARCH_RESPONSE }));

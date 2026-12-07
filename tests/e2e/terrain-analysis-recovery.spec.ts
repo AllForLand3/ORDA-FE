@@ -287,7 +287,12 @@ for (const conflict of [
             ],
           },
           lengthM: 25,
+          estTimeMin: detailGets >= 3 ? 0.4 : null,
+          estimatedCaloriesKcal: detailGets >= 3 ? 3 : null,
+          calorieWeightKg: 70,
+          calorieMet: 6,
         },
+        headers: { ETag: detailGets >= 3 ? '"analysis-complete"' : '"before-analysis"' },
       });
     });
     await page.route(profileUrl, async (route) => {
@@ -306,7 +311,14 @@ for (const conflict of [
     await begin(page);
     await page.getByRole('button', { name: '최신 코스 불러오기', exact: true }).click();
     await expect(page.getByRole('region', { name: '고도 분석 결과', exact: true })).toBeVisible();
-    expect(detailGets).toBe(2);
+    const calories = page
+      .getByLabel('보행 요약 지표', { exact: true })
+      .locator(':scope > div')
+      .filter({ has: page.getByText('예상 소모 칼로리', { exact: true }) })
+      .getByRole('definition');
+    await expect(calories).toHaveText('3 kcal');
+    // 최초 조회 + 충돌 후 최신 버전 조회 + 분석 완료 후 칼로리·ETag 조회.
+    await expect.poll(() => detailGets).toBe(3);
     expect(posts).toBe(1);
   });
 }
