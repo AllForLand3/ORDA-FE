@@ -2,7 +2,6 @@ import { ComparisonBaseline } from './ComparisonBaseline';
 import { Link, useSearchParams } from 'react-router-dom';
 import { routeSelection, readSelection } from '../routeComparison';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 
 import { Button, Tabs } from '@/components/ui';
 
