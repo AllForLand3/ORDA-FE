@@ -118,7 +118,7 @@
   min-height: 3rem;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 8px;
   color: var(--color-icon-default);
   font-size: 0.8125rem;
 }
@@ -771,12 +771,25 @@
   font-size: 0.75rem;
 }
 
-.my-courses-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.course-detail-panel .my-course-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+
+.course-detail-panel .my-course-metrics > div:nth-child(odd) {
+  border-left: 0;
+}
+
+.course-detail-panel .my-course-metrics dd {
+  overflow-wrap: anywhere;
+}
+
+.course-detail__step-basis {
+  margin: 0.5rem 0;
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
 .compare-actions,
 .compare-choice {
   display: flex;

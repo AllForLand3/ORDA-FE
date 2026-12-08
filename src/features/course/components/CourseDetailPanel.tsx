@@ -14,6 +14,12 @@ import { getMyCourseMetrics } from '../mocks/my-courses';
 import type { MockMyCourse } from '../mocks/my-courses';
 import type { CourseDetailResponse } from '../types/course';
 
+import {
+  formatEstimatedSteps,
+  formatStepLengthBasis,
+  isValidEstimatedSteps,
+} from '@/shared/walkingMetrics';
+
 /** 코스 주변 시설·계단 수. 3조 주변 시설 조회 결과를 페이지에서 넘겨받는다. */
 export interface CourseNearbyCounts {
   stairs: number | null;
@@ -65,6 +71,10 @@ export function CourseDetailPanel({
       : count === undefined || count === null
         ? '정보 없음'
         : `${count}곳`;
+
+  const stepLengthBasis = isValidEstimatedSteps(course.estimatedSteps)
+    ? formatStepLengthBasis(course.stepLengthM)
+    : null;
 
   const overview = (
     <div className="my-course-overview">
@@ -118,7 +128,14 @@ export function CourseDetailPanel({
             </div>
           </>
         )}
+
+        <div>
+          <dt>예상 걸음 수</dt>
+          <dd>{formatEstimatedSteps(course.estimatedSteps)}</dd>
+        </div>
       </dl>
+
+      {stepLengthBasis ? <p className="course-detail__step-basis">{stepLengthBasis}</p> : null}
 
       {mockCourse ? (
         <dl className="course-detail-facts">

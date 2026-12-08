@@ -24,6 +24,8 @@ import { OpenLayersMap } from '@/features/map';
 import { RouteMapControls } from './RouteMapControls';
 import type { MapController } from '@/features/map';
 import {
+  ROUTE_MVP_MOUNTAIN_NAME,
+  RouteMountainFallbackNotice,
   RouteSetupFooter,
   RouteSetupPanel,
   ROUTE_PLACE_MOCKS,
@@ -173,6 +175,10 @@ export function RouteSetupPage() {
 
   const state = useRouteSetupState(routePlaces);
 
+  // 산 ID 없이 들어오면 관악산으로 탐색하므로 지도 컨트롤에도 관악산을 표시한다.
+  const mapMountainName =
+    selectedMountainName ??
+    (state.mountainFallback === 'missing' ? ROUTE_MVP_MOUNTAIN_NAME : undefined);
   const { originNodeId, destinationNodeId, originSnap, destinationSnap, pendingSnap } = state;
 
   // 확정 지점은 URL의 노드 ID와 같은 스냅 결과일 때만 스냅 위치를 그린다.
@@ -374,27 +380,28 @@ export function RouteSetupPage() {
             </div>
           )
         }
-        mapControls={
-          <RouteMapControls controller={mapController} mountainName={selectedMountainName} />
-        }
+        mapControls={<RouteMapControls controller={mapController} mountainName={mapMountainName} />}
         mapLabel="선택한 출발지·도착지와 연결된 등산로 지점을 표시하는 지도"
         mobilePanelSwipeToClose
         panel={
-          <fieldset
-            aria-label="코스 설정 입력"
-            className="route-setup-gate"
-            disabled={!canConfigure}
-          >
-            {comparisonBase && <ComparisonBaseline choice={comparisonBase} />}
-            <RouteSetupPanel
-              onRetryPlaceOptions={() => {
-                void keyPlacesQuery.refetch();
-              }}
-              placeOptionsStatus={placeOptionsStatus}
-              selectedMountainName={selectedMountainName}
-              state={state}
-            />
-          </fieldset>
+          <>
+            <RouteMountainFallbackNotice state={state} />
+            <fieldset
+              aria-label="코스 설정 입력"
+              className="route-setup-gate"
+              disabled={!canConfigure}
+            >
+              {comparisonBase && <ComparisonBaseline choice={comparisonBase} />}
+              <RouteSetupPanel
+                onRetryPlaceOptions={() => {
+                  void keyPlacesQuery.refetch();
+                }}
+                placeOptionsStatus={placeOptionsStatus}
+                selectedMountainName={selectedMountainName}
+                state={state}
+              />
+            </fieldset>
+          </>
         }
         panelFooter={
           <fieldset

@@ -7,6 +7,8 @@ export interface MockRouteCandidate {
   difficultyLabel: string;
   distanceM: number;
   durationMinutes: number;
+  estimatedSteps: number | null;
+  stepLengthM: number | null;
   elevationGainM: number;
   stairsCount: number;
   facilityCount: number;
@@ -21,6 +23,8 @@ export const MOCK_ROUTE_CANDIDATES: readonly MockRouteCandidate[] = [
     difficultyLabel: '중급',
     distanceM: 5800,
     durationMinutes: 160,
+    estimatedSteps: 8529,
+    stepLengthM: 0.68,
     elevationGainM: 612,
     stairsCount: 4,
     facilityCount: 7,
@@ -33,6 +37,8 @@ export const MOCK_ROUTE_CANDIDATES: readonly MockRouteCandidate[] = [
     difficultyLabel: '초보',
     distanceM: 5800,
     durationMinutes: 160,
+    estimatedSteps: 8529,
+    stepLengthM: 0.68,
     elevationGainM: 612,
     stairsCount: 4,
     facilityCount: 11,
@@ -45,6 +51,8 @@ export const MOCK_ROUTE_CANDIDATES: readonly MockRouteCandidate[] = [
     difficultyLabel: '초보',
     distanceM: 5800,
     durationMinutes: 160,
+    estimatedSteps: 8529,
+    stepLengthM: 0.68,
     elevationGainM: 612,
     stairsCount: 4,
     facilityCount: 11,

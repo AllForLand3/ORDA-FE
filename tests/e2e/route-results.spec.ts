@@ -189,9 +189,11 @@ test('설정 화면의 탐색 진입과 결과 화면 공통 헤더가 정상 �
         candidates: [
           {
             rank: 1,
-            priorityCondition: 'DIST_FIRST',
+            priorityCondition: 'GENTLE_SLOPE',
             lengthM: 1234.5,
             estTimeMin: 52,
+            ascentM: 152.4,
+            descentM: 38.6,
             edgeIds: ['3'],
             geometry: {
               type: 'LineString',
@@ -217,10 +219,58 @@ test('설정 화면의 탐색 진입과 결과 화면 공통 헤더가 정상 �
   await expect(page).toHaveURL(/level=intermediate/);
   await expect(page).toHaveURL(/priorities=gentle-slope/);
   await expect(page).toHaveURL(/facilities=shelter/);
-  await expect(page.getByRole('link', { name: '← 조건 변경' })).toHaveCount(0);
   await expect(page.getByRole('combobox', { name: '화면 상태 미리보기' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'ORDA 산 탐색으로 이동' })).toBeVisible();
   await expect(page.getByRole('link', { name: '마이페이지로 이동' })).toBeVisible();
   await expect(page.getByText('선택한 산', { exact: true })).toBeVisible();
   await expect(page.getByText('관악산', { exact: true })).toBeVisible();
+
+  // 조건 변경은 산·지점·조건을 유지한 채 조건 단계로 돌아간다.
+  await page.route('**/api/mountains/2', (route) =>
+    route.fulfill({
+      json: {
+        mountainId: '2',
+        mountainName: '관악산',
+        sourceMountainCode: null,
+        sourceOldMountainCode: null,
+        serviceAvailable: true,
+        addressLabel: '서울특별시 관악구',
+        provinceName: '서울특별시',
+        districtName: '관악구',
+        elevationMeters: 632,
+        geometry: { type: 'Point', coordinates: [126.9644, 37.4447] },
+      },
+    }),
+  );
+  await page.getByRole('link', { name: '조건 변경' }).click();
+  await expect(page).toHaveURL(/\/routes\/setup\?/);
+  const setupUrl = new URL(page.url());
+  expect(setupUrl.searchParams.get('step')).toBe('conditions');
+  // 산 ID 없이 예시 장소로 탐색했으므로 산 ID 없이 돌아가 같은 관악산 대체 상태가 된다.
+  expect(setupUrl.searchParams.has('mountainId')).toBe(false);
+  expect(setupUrl.searchParams.get('originNode')).toBe('101');
+  expect(setupUrl.searchParams.get('destinationNode')).toBe('102');
+  expect(setupUrl.searchParams.get('level')).toBe('intermediate');
+  expect(setupUrl.searchParams.has('startNodeId')).toBe(false);
+  expect(setupUrl.searchParams.has('endNodeId')).toBe(false);
+  await expect(page.getByRole('button', { name: /완만한 경사/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByRole('button', { name: '맞춤 경로 탐색하기' })).toBeEnabled();
+  await page.getByRole('button', { name: '맞춤 경로 탐색하기' }).click();
+  await expect(page).toHaveURL(/startNodeId=101/);
+  await expect(page.getByRole('article', { name: /경로 후보 1/ })).toBeVisible();
+});
+
+test('예시 결과 화면의 [맞춤 경로] 탭은 코스 탐색 설정으로 이동한다', async ({ page }) => {
+  // 하단 내비게이션은 모바일 화면에서만 보인다.
+  await page.setViewportSize({ width: 440, height: 956 });
+  await page.goto('/routes/results');
+  await expect(page.getByRole('heading', { name: '경로 분석 결과' })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: '코스 결과 내비게이션' })
+    .getByRole('link', { name: '맞춤 경로' })
+    .click();
+  await expect(page).toHaveURL('/routes/setup');
 });

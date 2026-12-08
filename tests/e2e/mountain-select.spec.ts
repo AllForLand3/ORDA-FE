@@ -558,7 +558,8 @@ test('지도 산 마커 선택은 패널 선택 상태와 지도 포커스를 �
     ];
   };
   const [centerX, centerY] = toWorldPixel(center);
-  const [markerX, markerY] = toWorldPixel(MOUNTAINS[1].geometry.coordinates);
+  const [longitude, latitude] = MOUNTAINS[1].geometry.coordinates;
+  const [markerX, markerY] = toWorldPixel([longitude, latitude]);
   const markerPixel = [box.width / 2 + markerX - centerX, box.height / 2 + markerY - centerY];
   const serviceAreaResponse = page.waitForResponse(
     (response) => response.url().endsWith('/api/mountains/2/service-area') && response.ok(),

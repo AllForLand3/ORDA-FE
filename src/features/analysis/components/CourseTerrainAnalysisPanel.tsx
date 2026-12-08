@@ -4,9 +4,13 @@ import { Button } from '@/components/ui';
 
 import type { TerrainAnalysisPhase, TerrainAnalysisResponse } from '../types/terrainAnalysis';
 import { ElevationAnalysisResult } from './ElevationAnalysisResult';
+import { WalkingSummary } from './WalkingSummary';
 
 interface CourseTerrainAnalysisPanelProps {
   courseName: string;
+  lengthM?: number | null;
+  estimatedSteps?: number | null;
+  stepLengthM?: number | null;
   phase: TerrainAnalysisPhase;
   result: TerrainAnalysisResponse | null;
   configured: boolean;
@@ -77,6 +81,9 @@ const messages: Record<TerrainAnalysisPhase, { title: string; description: strin
 /** 분석 상태와 사용자 동작을 관리하고 완료 결과 표시는 공통 컴포넌트에 맡긴다. */
 export function CourseTerrainAnalysisPanel({
   courseName,
+  lengthM,
+  estimatedSteps,
+  stepLengthM,
   phase,
   result,
   configured,
@@ -125,6 +132,8 @@ export function CourseTerrainAnalysisPanel({
           <p>고도 분석</p>
         </div>
       </header>
+
+      <WalkingSummary lengthM={lengthM} estimatedSteps={estimatedSteps} stepLengthM={stepLengthM} />
 
       {completedResult ? (
         <ElevationAnalysisResult

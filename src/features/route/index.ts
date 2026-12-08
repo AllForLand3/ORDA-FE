@@ -1,4 +1,8 @@
-export { RouteSetupFooter, RouteSetupPanel } from './components/RouteSetupPanel';
+export {
+  RouteMountainFallbackNotice,
+  RouteSetupFooter,
+  RouteSetupPanel,
+} from './components/RouteSetupPanel';
 export type { RouteSetupPanelProps, RouteSetupFooterProps } from './components/RouteSetupPanel';
 export { useRouteMarkerLayer } from './hooks/useRouteMarkerLayer';
 export { useRouteKeyPlaceLayer } from './hooks/useRouteKeyPlaceLayer';
@@ -8,7 +12,7 @@ export { snapRoutePoint } from './api/snapRoutePoint';
 export { getRouteSnapErrorMessage } from './api/route-snap-errors';
 export type { RouteSnapErrorMessage } from './api/route-snap-errors';
 export type { RouteSnapErrorCode, RouteSnapRequest, RouteSnapResponse } from './types/route-snap';
-export { ROUTE_MVP_MOUNTAIN_ID } from './constants';
+export { ROUTE_MVP_MOUNTAIN_ID, ROUTE_MVP_MOUNTAIN_NAME } from './constants';
 export { useRouteSetupState } from './hooks/useRouteSetupState';
 export { RouteResultsPanel } from './components/RouteResultsPanel';
 export { RouteSearchResultsPanel } from './components/RouteSearchResultsPanel';

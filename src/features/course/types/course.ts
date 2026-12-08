@@ -28,6 +28,10 @@ export interface CourseDetail {
   revNo: number;
   geometry: CourseGeometry;
   lengthM: number;
+  // BE 배포 전 필드 누락도 결측으로 처리한다.
+  estimatedSteps?: number | null;
+  // 예상 걸음 수 계산에 사용한 한 걸음 길이(m).
+  stepLengthM?: number | null;
 }
 
 export interface CourseSnapshot {

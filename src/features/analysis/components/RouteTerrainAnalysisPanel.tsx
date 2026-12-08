@@ -6,6 +6,7 @@ import type { GeoJsonLineString } from '@/shared/types/geojson';
 import { getRouteElevationProblem } from '../api/routeElevationErrors';
 import { useRouteElevation } from '../hooks/useRouteElevation';
 import { ElevationAnalysisResult } from './ElevationAnalysisResult';
+import { WalkingSummary } from './WalkingSummary';
 
 import '../route-elevation.css';
 
@@ -14,6 +15,9 @@ interface RouteTerrainAnalysisPanelProps {
   mountainId: string;
   geometry: GeoJsonLineString;
   userId: string | undefined;
+  lengthM?: number | null;
+  estimatedSteps?: number | null;
+  stepLengthM?: number | null;
 }
 
 /** 선택 후보의 조회 상태와 고도 분석 결과를 표시한다. */
@@ -22,6 +26,9 @@ export function RouteTerrainAnalysisPanel({
   mountainId,
   geometry,
   userId,
+  lengthM,
+  estimatedSteps,
+  stepLengthM,
 }: RouteTerrainAnalysisPanelProps) {
   const { query, configured, authenticated } = useRouteElevation({
     mountainId,
@@ -51,6 +58,12 @@ export function RouteTerrainAnalysisPanel({
           <p>고도 분석</p>
         </div>
       </header>
+
+      <WalkingSummary
+        lengthM={result?.lengthM ?? lengthM}
+        estimatedSteps={estimatedSteps}
+        stepLengthM={stepLengthM}
+      />
 
       {!authenticated ? (
         <div className="insights-empty">
@@ -99,7 +112,6 @@ export function RouteTerrainAnalysisPanel({
             demName={result.demName}
             resolutionM={result.resolutionM}
             sampleIntervalM={result.sampleIntervalM}
-            lengthM={result.lengthM}
           />
         )
       ) : (

@@ -11,6 +11,8 @@ export interface MockMyCourse {
   description: string;
   distanceM: number;
   durationMinutes: number;
+  estimatedSteps: number | null;
+  stepLengthM: number | null;
   elevationGainM: number;
   stairsCount: number;
   facilityCount: number;
@@ -22,6 +24,8 @@ const exampleMetrics = {
   description: '전망이 좋은 능선을 따라 걷는 코스입니다.',
   distanceM: 5800,
   durationMinutes: 160,
+  estimatedSteps: 8529,
+  stepLengthM: 0.68,
   elevationGainM: 612,
   stairsCount: 4,
   facilityCount: 7,

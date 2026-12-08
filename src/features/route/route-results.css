@@ -2,6 +2,18 @@
   padding: 0 1.125rem 0.75rem;
 }
 
+.route-results-panel__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.route-results-panel__heading .orda-button {
+  flex-shrink: 0;
+  text-decoration: none;
+}
+
 .route-results-panel__intro h1 {
   margin: 0;
   font-size: 1.6875rem;
@@ -368,4 +380,28 @@
   .route-candidate__bottom {
     gap: 0.25rem;
   }
+}
+
+.route-candidate__metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.route-candidate__metrics > div {
+  min-width: 0;
+}
+
+.route-candidate__metrics > div:nth-child(odd)::before {
+  display: none;
+}
+
+.route-candidate__metrics dd {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.route-candidate__step-basis {
+  margin: 0.5rem 0;
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+  line-height: 1.5;
 }

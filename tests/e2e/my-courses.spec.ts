@@ -1,6 +1,20 @@
 import { expect, test } from '../fixtures/authenticatedTest';
 import { courseListDetail, courseListItems, courseListPage } from '../fixtures/courseList';
 
+test.beforeEach(async ({ page }) => {
+  // 목록·상세 확인 중 자동 조회되는 고도 프로파일이 실제 BE로 요청되지 않도록 한다.
+  await page.route(/\/api\/courses\/[^/]+\/elevation-profile(?:\?.*)?$/, (route) =>
+    route.fulfill({
+      status: 404,
+      json: {
+        status: 404,
+        code: 'RESOURCE_NOT_FOUND',
+        message: '아직 생성된 고도 분석 결과가 없습니다.',
+      },
+    }),
+  );
+});
+
 test('현재 페이지의 검색·정렬·키보드 분류와 새로고침을 유지한다', async ({ page }) => {
   const items = courseListItems.map((item, index) => ({
     ...item,

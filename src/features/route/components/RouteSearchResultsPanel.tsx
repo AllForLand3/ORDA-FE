@@ -2,6 +2,7 @@ import { ComparisonBaseline } from './ComparisonBaseline';
 import { Link, useSearchParams } from 'react-router-dom';
 import { routeSelection, readSelection } from '../routeComparison';
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 
 import { Button, Tabs } from '@/components/ui';
 
@@ -111,12 +112,22 @@ export function RouteSearchResultsPanel({
   return (
     <div className="route-results-panel">
       <header className="route-results-panel__intro">
-        <h1>경로 탐색 결과</h1>
+        <div className="route-results-panel__heading">
+          <h1>경로 탐색 결과</h1>
+          <Link className="orda-button orda-button--secondary orda-button--sm" to={state.setupHref}>
+            조건 변경
+          </Link>
+        </div>
         <p>
           {state.status === 'ready'
-            ? `${state.candidateViews.length}개 경로 후보 · 거리와 예상 시간은 서버 탐색 결과입니다.`
+            ? `${state.candidateViews.length}개 경로 후보 · 거리, 예상 시간, 누적 상승은 서버 탐색 결과입니다.`
             : '출발·도착 노드 ID로 요청한 경로 탐색 결과입니다.'}
         </p>
+        {state.mergedConditionLabels.length ? (
+          <p role="note">
+            {`${state.mergedConditionLabels.join(', ')} 경로가 다른 후보와 같아 하나로 보여드려요.`}
+          </p>
+        ) : null}
       </header>
       {baseline && <ComparisonBaseline choice={baseline} />}
       <Tabs

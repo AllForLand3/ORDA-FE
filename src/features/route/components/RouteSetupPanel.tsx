@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/TextField';
@@ -11,9 +11,9 @@ import flagIcon from '@/assets/route/flag.svg';
 import selectedIcon from '@/assets/icons/selected.svg';
 import unSelectedIcon from '@/assets/icons/unselected.svg';
 import shortestIcon from '@/assets/route/shortest.svg';
-import stairIcon from '@/assets/route/stair.svg';
 
 import { getRouteSnapErrorMessage } from '../api/route-snap-errors';
+import { ROUTE_MVP_MOUNTAIN_NAME } from '../constants';
 import { useRouteSetupState } from '../hooks/useRouteSetupState';
 import { ROUTE_DIFFICULTIES, ROUTE_FACILITIES, ROUTE_PRIORITIES } from '../mocks/route-setup';
 import type { RoutePointRole } from '../mocks/route-setup';
@@ -33,7 +33,7 @@ const LEVEL_ICONS = {
   intermediate: intermediateIcon,
   experienced: experiencedIcon,
 };
-const PRIORITY_ICONS = [shortestIcon, intermediateIcon, stairIcon];
+const PRIORITY_ICONS = [shortestIcon, intermediateIcon];
 
 function getRoleLabel(role: RoutePointRole) {
   return role === 'origin' ? '출발지' : '도착지';
@@ -159,6 +159,22 @@ function PlaceConfirmation({
           {getRoleLabel(role)}로 설정
         </Button>
       </div>
+    </div>
+  );
+}
+
+// 산 ID가 없거나 예시 산이면 관악산 등산로로 탐색한다는 것을 알린다.
+export function RouteMountainFallbackNotice({ state }: RouteSetupPanelProps) {
+  if (!state.mountainFallback) return null;
+
+  return (
+    <div className="route-setup-mountain-notice" role="note">
+      <p>
+        {state.mountainFallback === 'mock'
+          ? `예시 산은 경로 탐색을 지원하지 않아 ${ROUTE_MVP_MOUNTAIN_NAME} 등산로로 탐색해요.`
+          : `선택한 산이 없어 ${ROUTE_MVP_MOUNTAIN_NAME} 등산로로 탐색해요.`}
+      </p>
+      <Link to="/mountains">산 선택하기</Link>
     </div>
   );
 }
@@ -623,7 +639,7 @@ export function RouteSetupFooter({ state }: RouteSetupFooterProps) {
             : !state.searchHref
               ? (blockedReason ?? '출발지와 도착지를 등산로 지점에 연결하면 탐색할 수 있어요.')
               : hasConditions
-                ? '현재는 거리 우선으로만 탐색해요. 수준·탐색 기준·비교 정보는 아직 반영되지 않아요.'
+                ? '수준, 비교 정보는 아직 탐색에 반영되지 않아요.'
                 : '탐색 기준과 비교 정보를 각각 하나 이상 선택해주세요.'}
         </span>
       ) : null}

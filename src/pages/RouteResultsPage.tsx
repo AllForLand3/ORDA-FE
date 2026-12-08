@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { useComparisonBaselineLayer } from '@/features/route/hooks/useComparisonBaselineLayer';
 import { RouteResultsNavigation } from './RouteResultsNavigation';
 import { MapPageLayout } from '@/components/layout';
@@ -7,17 +7,21 @@ import {
   NearbyFacilitiesPanel,
   RouteTerrainAnalysisPanel,
   TerrainAnalysisPanel,
+  parseNearbyFeatureId,
+  useNearbyFilter,
   useNearbyPlacesLayer,
   useRouteNearby,
 } from '@/features/analysis';
 import type { NearbyPlace } from '@/features/analysis';
 import { useAuth } from '@/features/auth';
-import { MountainHeader } from '@/features/course';
+import { MountainHeader, useMountainDetailQuery } from '@/features/course';
 import { MapControls, OpenLayersMap } from '@/features/map';
 import { RouteMapControls } from './RouteMapControls';
 import type { MapController } from '@/features/map';
 import type { RouteCandidateNearbyCounts, RouteSearchRequest } from '@/features/route';
 import {
+  ROUTE_MVP_MOUNTAIN_ID,
+  ROUTE_MVP_MOUNTAIN_NAME,
   RouteResultsPanel,
   RouteSearchResultsPanel,
   useRouteCandidateLayer,
@@ -45,7 +49,15 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const panelSurfaceRef = useRef<HTMLElement>(null);
   const [controller, setController] = useState<MapController | null>(null);
+  const location = useLocation();
   const state = useRouteSearchResultsState(request);
+  // 탐색한 산의 이름을 지도 컨트롤에 표시한다. 관악산(MVP 산 ID)은 이름을 알고 있어 조회하지 않는다.
+  const mountainDetailQuery = useMountainDetailQuery(
+    request.mountainId === ROUTE_MVP_MOUNTAIN_ID ? null : request.mountainId,
+  );
+  const mountainName =
+    mountainDetailQuery.data?.mountainName ??
+    (request.mountainId === ROUTE_MVP_MOUNTAIN_ID ? ROUTE_MVP_MOUNTAIN_NAME : undefined);
   const { layer: candidateLayer, selectedExtent } = useRouteCandidateLayer(
     state.candidates,
     state.selectedCandidate?.rank ?? null,
@@ -113,11 +125,24 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
     }
   };
 
+  // 지도 마커를 누르면 목록 항목을 강조한다. 숫자 묶음을 누르면 대표 항목으로 확대해 묶음을 푼다.
+  const selectPlaceFeature = (featureId: string) => {
+    const { placeKey, isCluster } = parseNearbyFeatureId(featureId);
+    const place = isCluster
+      ? selectedNearby?.data?.places.find((item) => item.key === placeKey)
+      : undefined;
+    if (place) selectPlace(place);
+    else selectPlaceKey(placeKey);
+  };
+
+  // 목록 분류 필터와 지도 마커가 같은 필터를 쓴다.
+  const [nearbyFilter, setNearbyFilter] = useNearbyFilter();
   const nearbyLayer = useNearbyPlacesLayer(
     state.tab === 'facilities' && selectedNearby?.isSuccess
       ? selectedNearby.data.places
       : undefined,
     selectedPlaceKey,
+    nearbyFilter,
   );
   // 지도는 레이어 배열이 바뀌면 다시 만들어지므로, 고정된 레이어 객체로 배열을 유지한다.
   const layers = useMemo(
@@ -144,6 +169,9 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
         mountainId={state.request.mountainId}
         geometry={selectedRoute.geometry}
         userId={currentUser?.userId}
+        lengthM={selectedRoute.lengthM}
+        estimatedSteps={selectedRoute.estimatedSteps}
+        stepLengthM={selectedRoute.stepLengthM}
         key={JSON.stringify([
           currentUser?.userId,
           state.request.mountainId,
@@ -165,7 +193,9 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
       }`}
     >
       <MapPageLayout
-        bottomNavigation={<RouteResultsNavigation />}
+        bottomNavigation={
+          <RouteResultsNavigation routeHref={`${location.pathname}${location.search}`} />
+        }
         bottomNavigationLabel="코스 결과 내비게이션"
         header={<MountainHeader />}
         mapContainerRef={mapContainerRef}
@@ -175,11 +205,11 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
             fitObstructionRef={panelSurfaceRef}
             initialExtent={selectedExtent}
             onControllerChange={setController}
-            onFeatureClick={selectPlaceKey}
+            onFeatureClick={selectPlaceFeature}
             targetRef={mapContainerRef}
           />
         }
-        mapControls={<RouteMapControls controller={controller} mountainName="관악산" />}
+        mapControls={<RouteMapControls controller={controller} mountainName={mountainName} />}
         mapLabel="경로 탐색 결과의 후보 선형을 표시하는 지도"
         panel={
           <RouteSearchResultsPanel
@@ -189,7 +219,9 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
                 <NearbyFacilitiesPanel
                   candidateName={selected.name}
                   key={selected.id}
+                  filter={nearbyFilter}
                   nearby={selectedNearby}
+                  onFilterChange={setNearbyFilter}
                   onSelectPlace={selectPlace}
                   selectedPlaceKey={selectedPlaceKey}
                 />
@@ -222,7 +254,7 @@ function MockRouteResults() {
       }`}
     >
       <MapPageLayout
-        bottomNavigation={<RouteResultsNavigation />}
+        bottomNavigation={<RouteResultsNavigation routeHref="/routes/setup" />}
         bottomNavigationLabel="코스 결과 내비게이션"
         header={<MountainHeader />}
         mapContainerRef={mapContainerRef}
