@@ -1,9 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-
-import bookmarkIcon from '@/assets/route/bookmark-navigation.svg';
-import mountainIcon from '@/assets/route/mountain-navigation.svg';
-import routeIcon from '@/assets/route/route-navigation.svg';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { useComparisonBaselineLayer } from '@/features/route/hooks/useComparisonBaselineLayer';
+import { RouteResultsNavigation } from './RouteResultsNavigation';
 import { MapPageLayout } from '@/components/layout';
 import {
   NearbyFacilitiesPanel,
@@ -38,28 +36,6 @@ import './route-results.css';
 
 const NEARBY_PLACE_ZOOM = 17;
 
-// routeHref: [맞춤 경로] 탭 이동 위치. 탐색 결과에서는 현재 결과를, 예시 화면에서는 코스 탐색 설정을 연다.
-function RouteResultsNavigation({ routeHref }: { routeHref: string }) {
-  return (
-    <div className="route-results-navigation">
-      <Link to="/mountains">
-        <img alt="" aria-hidden="true" src={mountainIcon} />
-        <span>산 탐색</span>
-      </Link>
-
-      <Link aria-current="page" className="is-active" to={routeHref}>
-        <img alt="" aria-hidden="true" src={routeIcon} />
-        <span>맞춤 경로</span>
-      </Link>
-
-      <Link to="/my-courses">
-        <img alt="" aria-hidden="true" src={bookmarkIcon} />
-        <span>내 코스</span>
-      </Link>
-    </div>
-  );
-}
-
 export function RouteResultsPage() {
   const searchRequest = useRouteSearchRequest();
 
@@ -68,6 +44,8 @@ export function RouteResultsPage() {
 
 /** 실제 탐색 결과의 지도·주변 시설·고도 분석을 조합한다. */
 function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
+  const [params] = useSearchParams();
+  const baseline = useComparisonBaselineLayer(params.get('first'));
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const panelSurfaceRef = useRef<HTMLElement>(null);
   const [controller, setController] = useState<MapController | null>(null);
@@ -166,8 +144,11 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
     selectedPlaceKey,
     nearbyFilter,
   );
-
-  const layers = useMemo(() => [candidateLayer, nearbyLayer], [candidateLayer, nearbyLayer]);
+  // 지도는 레이어 배열이 바뀌면 다시 만들어지므로, 고정된 레이어 객체로 배열을 유지한다.
+  const layers = useMemo(
+    () => [candidateLayer, baseline.layer, nearbyLayer],
+    [candidateLayer, baseline.layer, nearbyLayer],
+  );
 
   const terrainContent =
     state.tab !== 'terrain' || state.status !== 'ready' ? undefined : isInitializing ? (

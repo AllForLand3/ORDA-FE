@@ -61,7 +61,7 @@ export function useRouteSearchRequest(): RouteSearchRequest | null {
   }, [endNodeId, mountainId, priorities, startNodeId]);
 }
 
-function toCandidateView(candidate: RouteSearchCandidate): RouteSearchCandidateView {
+export function toCandidateView(candidate: RouteSearchCandidate): RouteSearchCandidateView {
   const priorityLabel =
     PRIORITY_CONDITION_LABELS[candidate.priorityCondition] ?? candidate.priorityCondition;
 

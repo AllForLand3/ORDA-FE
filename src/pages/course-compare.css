@@ -1,0 +1,52 @@
+.course-compare {
+  width: min(100%, 960px);
+  margin: auto;
+  padding: 24px 16px 56px;
+  color: #19382f;
+}
+.course-compare h1 {
+  font-size: 2rem;
+  margin: 16px 0;
+}
+.course-compare h2 {
+  font-size: 1.2rem;
+  margin: 24px 0 8px;
+}
+.compare-map {
+  position: relative;
+  height: clamp(240px, 38vh, 460px);
+  overflow: hidden;
+  border-radius: 14px;
+}
+.course-compare table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin: 20px 0;
+}
+.course-compare th,
+.course-compare td {
+  padding: 12px 8px;
+  border-bottom: 1px solid #dce5df;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.course-compare thead {
+  background: #edf4ef;
+}
+.course-compare caption {
+  caption-side: bottom;
+  text-align: left;
+  padding-top: 8px;
+  font-size: 0.85rem;
+}
+.compare-line {
+  display: inline-block;
+  width: 20px;
+  border-top: 4px solid #075c47;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.compare-line.line-1 {
+  border-top: 4px dashed #9d481c;
+}
