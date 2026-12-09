@@ -522,10 +522,20 @@ const probePath = '/tests/fixtures/terrainChartProbe.ts';
 
 /** Vite가 해석한 실제 ECharts 인스턴스에서 렌더링 결과를 읽는다. */
 async function readProfileChart(page: Page) {
-  return page.evaluate(async (path) => {
-    const probe: typeof import('../fixtures/terrainChartProbe') = await import(path);
-    return probe.readChart();
-  }, probePath);
+  let snapshot: ReturnType<typeof import('../fixtures/terrainChartProbe').readChart> | undefined;
+  // 모듈을 불러오는 사이 탭 전환·상세 갱신으로 차트 DOM이 교체될 수 있다.
+  await expect(async () => {
+    await expect(page.locator('.elevation-profile__chart')).toHaveAttribute(
+      'data-chart-ready',
+      'true',
+    );
+    snapshot = await page.evaluate(async (path) => {
+      const probe: typeof import('../fixtures/terrainChartProbe') = await import(path);
+      return probe.readChart();
+    }, probePath);
+  }).toPass({ timeout: 5_000 });
+  if (!snapshot) throw new Error('고도 차트 상태를 읽지 못했습니다.');
+  return snapshot;
 }
 
 /** 완료 GET 응답을 설치하고 실제 차트가 표시될 때까지 기다린다. */
@@ -715,12 +725,11 @@ for (const width of [360, 390, 1280]) {
     for (const tab of ['코스 비교', '지형 분석']) {
       await page.getByRole('tab', { name: tab, exact: true }).click();
       await expect(page.locator('.elevation-profile__chart svg')).toBeVisible();
-      await expect
-        .poll(async () => {
-          const chart = await readProfileChart(page);
-          return chart.width > 0 && Math.abs(chart.width - chart.containerWidth) <= 1;
-        })
-        .toBe(true);
+      await expect(async () => {
+        const chart = await readProfileChart(page);
+        expect(chart.width).toBeGreaterThan(0);
+        expect(Math.abs(chart.width - chart.containerWidth)).toBeLessThanOrEqual(1);
+      }).toPass();
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
       ).toBe(true);
@@ -734,12 +743,11 @@ for (const width of [360, 390, 1280]) {
       }
     }
     await page.setViewportSize({ width: width === 1280 ? 390 : 1280, height: 900 });
-    await expect
-      .poll(async () => {
-        const chart = await readProfileChart(page);
-        return chart.width > 0 && Math.abs(chart.width - chart.containerWidth) <= 1;
-      })
-      .toBe(true);
+    await expect(async () => {
+      const chart = await readProfileChart(page);
+      expect(chart.width).toBeGreaterThan(0);
+      expect(Math.abs(chart.width - chart.containerWidth)).toBeLessThanOrEqual(1);
+    }).toPass();
     expect(posts()).toBe(0);
   });
 }

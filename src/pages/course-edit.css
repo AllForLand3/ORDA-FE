@@ -169,6 +169,8 @@
   justify-content: flex-end;
   align-items: center;
   gap: 1rem;
+  /* 모바일 우측 하단의 이용 안내 버튼과 편집 동작이 겹치지 않게 한다. */
+  padding-inline-end: 5rem;
 }
 .course-edit-secondary-actions a {
   display: grid;
@@ -188,6 +190,10 @@
 }
 
 @media (min-width: 48rem) {
+  .course-edit-secondary-actions {
+    padding-inline-end: 0;
+  }
+
   .course-edit-page .orda-map-layout__header {
     flex-basis: 4rem;
     min-height: 4rem;
