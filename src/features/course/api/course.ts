@@ -19,6 +19,10 @@ function snapshot(course: CourseDetail, etag: unknown): CourseSnapshot {
       ...course,
       estimatedSteps: course.estimatedSteps ?? null,
       stepLengthM: course.stepLengthM ?? null,
+      estTimeMin: course.estTimeMin ?? null,
+      estimatedCaloriesKcal: course.estimatedCaloriesKcal ?? null,
+      calorieWeightKg: course.calorieWeightKg ?? null,
+      calorieMet: course.calorieMet ?? null,
     },
     etag: isStrongETag(etag) ? etag : null,
   };

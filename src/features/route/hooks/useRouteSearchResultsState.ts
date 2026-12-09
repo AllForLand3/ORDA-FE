@@ -75,6 +75,9 @@ export function toCandidateView(candidate: RouteSearchCandidate): RouteSearchCan
     durationMinutes: candidate.estTimeMin,
     estimatedSteps: candidate.estimatedSteps ?? null,
     stepLengthM: candidate.stepLengthM ?? null,
+    estimatedCaloriesKcal: candidate.estimatedCaloriesKcal ?? null,
+    calorieWeightKg: candidate.calorieWeightKg ?? null,
+    calorieMet: candidate.calorieMet ?? null,
     ascentM: candidate.ascentM,
   };
 }

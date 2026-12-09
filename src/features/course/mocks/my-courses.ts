@@ -13,6 +13,9 @@ export interface MockMyCourse {
   durationMinutes: number;
   estimatedSteps: number | null;
   stepLengthM: number | null;
+  estimatedCaloriesKcal: number | null;
+  calorieWeightKg: number | null;
+  calorieMet: number | null;
   elevationGainM: number;
   stairsCount: number;
   facilityCount: number;
@@ -26,6 +29,9 @@ const exampleMetrics = {
   durationMinutes: 160,
   estimatedSteps: 8529,
   stepLengthM: 0.68,
+  estimatedCaloriesKcal: 1176,
+  calorieWeightKg: 70,
+  calorieMet: 6,
   elevationGainM: 612,
   stairsCount: 4,
   facilityCount: 7,

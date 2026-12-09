@@ -100,11 +100,11 @@ test('500이면 자동 재시도하지 않으며 확인창에서 수동 재시�
   await page.getByRole('button', { name: '삭제', exact: true }).click();
   const confirm = page.getByRole('button', { name: '삭제하기', exact: true });
   await confirm.click();
-  await expect(page.getByRole('alert')).toContainText('삭제하지 못했습니다.');
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('삭제하지 못했습니다.');
   expect(deletes).toBe(1);
   await page.getByRole('button', { name: '취소', exact: true }).click();
   await page.getByRole('button', { name: '삭제', exact: true }).click();
-  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('dialog').getByRole('alert')).toHaveCount(0);
   await confirm.click();
   await expect(page).toHaveURL(/\/my-courses$/);
   expect(deletes).toBe(2);
@@ -131,12 +131,16 @@ test('412 후 재조회와 재확인 없이는 최신 ETag로 삭제하지 않�
   const remove = page.getByRole('button', { name: '삭제', exact: true });
   await remove.click();
   await page.getByRole('button', { name: '삭제하기', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('다른 곳에서 코스가 변경되어');
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText(
+    '다른 곳에서 코스가 변경되어',
+  );
   expect(gets).toBe(1);
   await page.getByRole('button', { name: '취소', exact: true }).click();
   await remove.click();
   await expect(page.getByRole('button', { name: '삭제하기', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('alert')).toContainText('다른 곳에서 코스가 변경되어');
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText(
+    '다른 곳에서 코스가 변경되어',
+  );
   await page.getByRole('button', { name: '최신 코스 확인' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('변경된 코스');
   await expect(page.getByRole('dialog')).not.toBeVisible();
@@ -190,7 +194,7 @@ test('ETag가 없으면 삭제할 수 없고 404를 성공으로 표시하지 �
   await page.getByRole('button', { name: '상세 다시 조회' }).click();
   await page.getByRole('button', { name: '삭제', exact: true }).click();
   await page.getByRole('button', { name: '삭제하기', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText(
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText(
     '코스가 이미 삭제되었거나 접근할 수 없습니다.',
   );
   await expect(page).toHaveURL(new RegExp(course.courseId));

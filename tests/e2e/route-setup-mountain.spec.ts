@@ -88,7 +88,7 @@ test.beforeEach(async ({ page }) => {
 async function expectSetupBlocked(page: Page) {
   for (const name of ['코스 설정 입력', '코스 설정 단계 이동']) {
     const controls = page.getByRole('group', { name, exact: true }).locator('button, input');
-    expect(await controls.count()).toBeGreaterThan(0);
+    await expect(controls.first()).toBeAttached();
     for (const control of await controls.all()) await expect(control).toBeDisabled();
   }
 }

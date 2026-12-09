@@ -1,4 +1,5 @@
 import { expect, test } from '../fixtures/authenticatedTest';
+import { CALORIE_NOTICE, calorieCases } from '../fixtures/calorieCases';
 
 test.describe('dev 상세 조회 및 탭 회귀', () => {
   const course = {
@@ -85,6 +86,50 @@ test.describe('dev 상세 조회 및 탭 회귀', () => {
         await expect(basis).toHaveCount(0);
       } else {
         await expect(basis).toHaveText(scenario.expectedBasis);
+      }
+    });
+  }
+
+  for (const scenario of calorieCases) {
+    test(`코스 상세와 보행 요약 칼로리 표시: ${scenario.name}`, async ({ page }) => {
+      await page.route('**/api/courses/6', (route) =>
+        route.fulfill({
+          json: { ...course, estTimeMin: 60, ...scenario.fields },
+          headers: { ETag: '"calorie-detail"' },
+        }),
+      );
+      await page.goto('/my-courses/6');
+
+      const metric = page
+        .getByLabel('코스 요약 지표', { exact: true })
+        .locator(':scope > div')
+        .filter({
+          has: page.getByText('예상 소모 칼로리', { exact: true }),
+        });
+      await expect(metric.getByRole('definition')).toHaveText(scenario.expectedCalories);
+
+      const basis = page.locator('.course-detail__calorie-basis');
+      if (scenario.expectedBasis === null) {
+        await expect(basis).toHaveCount(0);
+      } else {
+        await expect(basis).toHaveText(`${scenario.expectedBasis} ${CALORIE_NOTICE}`);
+      }
+
+      await page.getByRole('tab', { name: '지형 분석', exact: true }).click();
+      const summary = page.getByRole('region', { name: '보행 요약', exact: true });
+      const summaryMetric = summary.locator('dl > div').filter({
+        has: page.getByText('예상 소모 칼로리', { exact: true }),
+      });
+      await expect(summaryMetric.getByRole('definition')).toHaveText(scenario.expectedCalories);
+
+      const details = summary.locator('details');
+      if (scenario.expectedBasis === null) {
+        await expect(details).toHaveCount(0);
+      } else {
+        await summary.getByText('계산 기준 보기', { exact: true }).click();
+        await expect(details.getByRole('paragraph')).toHaveText(
+          `${scenario.expectedBasis} ${CALORIE_NOTICE}`,
+        );
       }
     });
   }

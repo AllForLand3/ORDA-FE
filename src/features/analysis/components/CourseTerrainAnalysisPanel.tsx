@@ -11,6 +11,9 @@ interface CourseTerrainAnalysisPanelProps {
   lengthM?: number | null;
   estimatedSteps?: number | null;
   stepLengthM?: number | null;
+  estimatedCaloriesKcal?: number | null;
+  calorieWeightKg?: number | null;
+  calorieMet?: number | null;
   phase: TerrainAnalysisPhase;
   result: TerrainAnalysisResponse | null;
   configured: boolean;
@@ -84,6 +87,9 @@ export function CourseTerrainAnalysisPanel({
   lengthM,
   estimatedSteps,
   stepLengthM,
+  estimatedCaloriesKcal,
+  calorieWeightKg,
+  calorieMet,
   phase,
   result,
   configured,
@@ -133,7 +139,14 @@ export function CourseTerrainAnalysisPanel({
         </div>
       </header>
 
-      <WalkingSummary lengthM={lengthM} estimatedSteps={estimatedSteps} stepLengthM={stepLengthM} />
+      <WalkingSummary
+        lengthM={lengthM}
+        estimatedSteps={estimatedSteps}
+        stepLengthM={stepLengthM}
+        estimatedCaloriesKcal={estimatedCaloriesKcal}
+        calorieWeightKg={calorieWeightKg}
+        calorieMet={calorieMet}
+      />
 
       {completedResult ? (
         <ElevationAnalysisResult

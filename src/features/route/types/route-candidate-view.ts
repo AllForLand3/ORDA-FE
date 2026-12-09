@@ -10,6 +10,9 @@ export interface RouteSearchCandidateView {
   durationMinutes: number | null;
   estimatedSteps: number | null;
   stepLengthM: number | null;
+  estimatedCaloriesKcal: number | null;
+  calorieWeightKg: number | null;
+  calorieMet: number | null;
   // 누적 상승(m). 고도 자료가 없으면 null이다.
   ascentM: number | null;
 }

@@ -15,6 +15,8 @@ import type { MockMyCourse } from '../mocks/my-courses';
 import type { CourseDetailResponse } from '../types/course';
 
 import {
+  formatCalorieBasis,
+  formatEstimatedCalories,
   formatEstimatedSteps,
   formatStepLengthBasis,
   isValidEstimatedSteps,
@@ -76,6 +78,12 @@ export function CourseDetailPanel({
     ? formatStepLengthBasis(course.stepLengthM)
     : null;
 
+  const calorieBasis = formatCalorieBasis(
+    course.estimatedCaloriesKcal,
+    course.calorieWeightKg,
+    course.calorieMet,
+  );
+
   const overview = (
     <div className="my-course-overview">
       {!mockCourse ? (
@@ -133,9 +141,16 @@ export function CourseDetailPanel({
           <dt>예상 걸음 수</dt>
           <dd>{formatEstimatedSteps(course.estimatedSteps)}</dd>
         </div>
+
+        <div>
+          <dt>예상 소모 칼로리</dt>
+          <dd>{formatEstimatedCalories(course.estimatedCaloriesKcal)}</dd>
+        </div>
       </dl>
 
       {stepLengthBasis ? <p className="course-detail__step-basis">{stepLengthBasis}</p> : null}
+
+      {calorieBasis ? <p className="course-detail__calorie-basis">{calorieBasis}</p> : null}
 
       {mockCourse ? (
         <dl className="course-detail-facts">

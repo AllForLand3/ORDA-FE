@@ -18,6 +18,9 @@ interface RouteTerrainAnalysisPanelProps {
   lengthM?: number | null;
   estimatedSteps?: number | null;
   stepLengthM?: number | null;
+  estimatedCaloriesKcal?: number | null;
+  calorieWeightKg?: number | null;
+  calorieMet?: number | null;
 }
 
 /** 선택 후보의 조회 상태와 고도 분석 결과를 표시한다. */
@@ -29,6 +32,9 @@ export function RouteTerrainAnalysisPanel({
   lengthM,
   estimatedSteps,
   stepLengthM,
+  estimatedCaloriesKcal,
+  calorieWeightKg,
+  calorieMet,
 }: RouteTerrainAnalysisPanelProps) {
   const { query, configured, authenticated } = useRouteElevation({
     mountainId,
@@ -63,6 +69,9 @@ export function RouteTerrainAnalysisPanel({
         lengthM={result?.lengthM ?? lengthM}
         estimatedSteps={estimatedSteps}
         stepLengthM={stepLengthM}
+        estimatedCaloriesKcal={estimatedCaloriesKcal}
+        calorieWeightKg={calorieWeightKg}
+        calorieMet={calorieMet}
       />
 
       {!authenticated ? (
