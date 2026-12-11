@@ -51,7 +51,9 @@ test('출발·도착 선택, 위치 확인, 조건 설정과 이전 이동에서
   await expect(next).toBeEnabled();
   await expect(page.getByRole('button', { name: '출발지 지도에서 선택' })).toBeEnabled();
   await expect(page.getByRole('button', { name: '도착지 지도에서 선택' })).toBeEnabled();
-  await expect(page.getByText('지도에서 위치를 선택하거나 검색해보세요.')).toBeVisible();
+  await expect(
+    page.getByText('등록된 주요 지점을 선택하거나 지도에서 직접 지정해보세요.'),
+  ).toBeVisible();
   await expect(page).toHaveURL(
     (url) =>
       url.searchParams.get('origin') === 'seoul-national-university-research-center' &&

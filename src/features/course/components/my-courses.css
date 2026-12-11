@@ -118,7 +118,7 @@
   min-height: 3rem;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 8px;
   color: var(--color-icon-default);
   font-size: 0.8125rem;
 }
@@ -783,9 +783,21 @@
   overflow-wrap: anywhere;
 }
 
-.course-detail__step-basis {
+.course-detail__step-basis,
+.course-detail__calorie-basis {
   margin: 0.5rem 0;
   color: var(--color-text-secondary);
   font-size: 0.75rem;
   line-height: 1.5;
+}
+
+.compare-actions,
+.compare-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.compare-choice {
+  padding: 10px 14px;
+  cursor: pointer;
 }

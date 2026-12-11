@@ -399,7 +399,8 @@
   overflow-wrap: anywhere;
 }
 
-.route-candidate__step-basis {
+.route-candidate__step-basis,
+.route-candidate__calorie-basis {
   margin: 0.5rem 0;
   color: var(--color-text-secondary);
   font-size: 0.75rem;

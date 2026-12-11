@@ -121,6 +121,96 @@ async function openFacilities(page: Page) {
 test.beforeEach(async ({ page }) => {
   await page.route('https://*.tile.openstreetmap.org/**', (route) => route.abort());
   await page.route('**/api/routes/search', (route) => route.fulfill({ json: SEARCH_RESPONSE }));
+  await page.route('**/api/mountains/1/key-places', (route) =>
+    route.fulfill({
+      json: {
+        mountainId: '1',
+        items: [
+          {
+            placeId: '101',
+            nodeId: '10',
+            placeName: '관악산 서울대입구',
+            placeType: 'ENTRANCE',
+            verifyStatus: 'VERIFIED_CURRENT_DB',
+            geometry: { type: 'Point', coordinates: [126.9523, 37.45] },
+          },
+          {
+            placeId: '102',
+            nodeId: '20',
+            placeName: '관악산 연주대',
+            placeType: 'SUMMIT',
+            verifyStatus: 'VERIFIED_CURRENT_DB',
+            geometry: { type: 'Point', coordinates: [126.9644, 37.4447] },
+          },
+        ],
+      },
+    }),
+  );
+});
+
+test('두 번째 코스를 고르는 동안 첫 번째 코스 선형을 표시하고 취소하면 제거한다', async ({
+  page,
+}) => {
+  await mockNearby(page, () => SECOND_NEARBY);
+  await page.route('**/api/mountains/1', (route) =>
+    route.fulfill({
+      json: {
+        mountainId: '1',
+        mountainName: '관악산',
+        serviceAvailable: true,
+        geometry: { type: 'Point', coordinates: [126.95, 37.45] },
+      },
+    }),
+  );
+  await page.route('**/api/mountains/1/service-area', (route) =>
+    route.fulfill({ json: { type: 'FeatureCollection', features: [] } }),
+  );
+  const first = new URLSearchParams({
+    mountainId: '1',
+    startNodeId: '10',
+    endNodeId: '20',
+    candidate: 'rank-2',
+  });
+  await page.goto(
+    '/routes/setup?' +
+      new URLSearchParams({
+        mountainId: '1',
+        step: 'locations',
+        first: first.toString(),
+      }),
+  );
+
+  // 타일을 막은 지도 캔버스에서 비교 기준의 보라색 선이 실제 렌더링됐는지 검사한다.
+  const hasBaselineStroke = () =>
+    page.locator('.orda-map-layout__map-surface').evaluate((map) =>
+      [...map.querySelectorAll('canvas')].some((canvas) => {
+        const context = canvas.getContext('2d');
+        if (!context || !canvas.width || !canvas.height) return false;
+        const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+        let count = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (
+            pixels[i] === 121 &&
+            pixels[i + 1] === 85 &&
+            pixels[i + 2] === 181 &&
+            pixels[i + 3] > 200
+          )
+            count++;
+          if (count > 20) return true;
+        }
+        return false;
+      }),
+    );
+  await expect.poll(hasBaselineStroke).toBe(true);
+  await expect(page.locator('.orda-map-layout__map-surface')).toHaveAttribute(
+    'data-map-center',
+    /126\.958100,37\.45245/,
+  );
+  await page.reload();
+  await expect.poll(hasBaselineStroke).toBe(true);
+  await page.getByRole('link', { name: '비교 취소' }).click();
+  await expect(page.getByRole('heading', { name: '경로 탐색 결과' })).toBeVisible();
+  await expect.poll(hasBaselineStroke).toBe(false);
 });
 
 test('후보마다 간선 목록으로 한 번 조회해 카드 수치와 주변 시설 탭에 함께 쓴다', async ({
@@ -230,4 +320,70 @@ test('시설 이름을 누르면 지도가 그 위치로 이동하고 목록 항
     'data-map-center',
     '126.988706,37.433694',
   );
+});
+
+test('선택한 두 탐색 결과를 비교하고 새로고침 후에도 후보를 유지한다', async ({ page }) => {
+  await mockNearby(page, (edges) => (edges.length === 2 ? FIRST_NEARBY : SECOND_NEARBY));
+  await page.route('**/api/mountains/1', (route) =>
+    route.fulfill({
+      json: {
+        mountainId: '1',
+        mountainName: '관악산',
+        serviceAvailable: true,
+        geometry: { type: 'Point', coordinates: [126.95, 37.45] },
+      },
+    }),
+  );
+  await page.route('**/api/mountains/1/service-area', (r) =>
+    r.fulfill({ json: { type: 'FeatureCollection', features: [] } }),
+  );
+  await page.goto(
+    SEARCH_URL +
+      '&origin=gwanaksan-entrance&destination=gwanaksan-yeonjudae&originNode=10&destinationNode=20&priorities=distance&facilities=shelter',
+  );
+  await page.getByRole('button', { name: /경로 후보 2:.*선택/ }).click();
+  await page.getByRole('link', { name: '코스 비교하기' }).click();
+  await expect(page.getByRole('link', { name: '비교 취소' })).toHaveAttribute(
+    'href',
+    /candidate=rank-2/,
+  );
+  await expect(page.getByRole('heading', { name: '출발지와 도착지' })).toBeVisible();
+  const baseline = page.getByRole('complementary', { name: '첫 번째 코스', exact: true });
+  await expect(baseline.getByText('거리 우선 경로', { exact: true })).toBeVisible();
+  await expect(baseline.getByRole('definition').first()).toHaveText('860m');
+  await expect(baseline.getByRole('button', { name: '첫 번째 코스 결과 보기' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const next = page.getByRole('button', { name: /다음/ });
+  await page.screenshot({ path: test.info().outputPath('comparison-setup.png') });
+  await page.getByRole('button', { name: '출발지 지도에서 선택' }).click();
+  await expect(page.getByText('지도를 눌러 출발지를 선택해주세요.')).toBeVisible();
+  await page.getByRole('button', { name: '지도 선택 닫기' }).click();
+  await expect(next).toBeDisabled();
+  for (const [role, place] of [
+    ['출발지', '관악산 서울대입구'],
+    ['도착지', '관악산 연주대'],
+  ]) {
+    await page.getByRole('button', { name: role + '를 검색해주세요' }).click();
+    await page.getByRole('searchbox', { name: role + ' 검색' }).fill(place);
+    await page.getByRole('button', { name: new RegExp(place) }).click();
+    await page.getByRole('button', { name: role + '로 설정' }).click();
+  }
+  await next.click();
+  await page.getByRole('button', { name: /다음/ }).click();
+  await page.getByRole('button', { name: '맞춤 경로 탐색하기' }).click();
+  await page.getByRole('button', { name: /경로 후보 1:.*선택/ }).click();
+  await page.getByRole('link', { name: '이 코스와 비교' }).click();
+  await expect(page.getByRole('row', { name: /거리 860/ })).toContainText('1,234.5 m');
+  await page.reload();
+  await page.getByRole('tab', { name: '주변 지점' }).click();
+  await expect(page.getByRole('row', { name: /계단 지점/ }).getByRole('cell')).toHaveText([
+    '0곳',
+    '2곳',
+  ]);
+  await page.getByRole('link', { name: '두 번째 결과로' }).click();
+  await page.getByRole('button', { name: /경로 후보 2:.*선택/ }).click();
+  await page.getByRole('link', { name: '이 코스와 비교' }).click();
+  await expect(page.getByText('같은 경로를 선택했어요.')).toBeVisible();
 });

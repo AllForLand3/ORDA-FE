@@ -7,6 +7,7 @@ import type {
 import type { RouteSearchResponse } from '../../src/features/route/types/route-search';
 import type { GeoJsonLineString } from '../../src/shared/types/geojson';
 import { expect, test } from '../fixtures/authenticatedTest';
+import { mockRouteMountain } from '../fixtures/routeMountain';
 
 const SEARCH_URL = '/routes/results?mountainId=1&startNodeId=10&endNodeId=20';
 
@@ -224,11 +225,54 @@ async function readChart(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
+  await mockRouteMountain(page);
   await page.route('https://*.tile.openstreetmap.org/**', (route) => route.abort());
 
   await page.route('**/api/routes/search', (route) => route.fulfill({ json: SEARCH_RESPONSE }));
 
   await page.route('**/api/routes/nearby', (route) => route.fulfill({ json: EMPTY_NEARBY }));
+});
+
+test('후보를 바꾸면 보행 요약의 칼로리와 계산 기준도 선택한 서버 값으로 바뀐다', async ({
+  page,
+}) => {
+  await page.route('**/api/routes/search', (route) =>
+    route.fulfill({
+      json: {
+        ...SEARCH_RESPONSE,
+        candidates: SEARCH_RESPONSE.candidates.map((candidate, index) => ({
+          ...candidate,
+          estimatedCaloriesKcal: index === 0 ? 1176 : 0,
+          calorieWeightKg: index === 0 ? 82.5 : 70,
+          calorieMet: index === 0 ? 7.5 : 6,
+        })),
+      },
+    }),
+  );
+  await installElevationMock(page, (route) => route.fulfill({ json: FIRST_PROFILE }));
+  await page.goto(SEARCH_URL);
+  await openTerrain(page);
+
+  const summary = page.getByRole('region', { name: '보행 요약', exact: true });
+  const calorie = summary
+    .locator('dl > div')
+    .filter({
+      has: page.getByText('예상 소모 칼로리', { exact: true }),
+    })
+    .getByRole('definition');
+  await expect(calorie).toHaveText('1,176 kcal');
+  await summary.getByText('계산 기준 보기', { exact: true }).click();
+  await expect(summary.locator('details p')).toContainText(
+    '체중 82.5kg · 등산 7.5 MET 기준의 예상값입니다.',
+  );
+
+  await selectCandidate(page, 2);
+  await expect(calorie).toHaveText('0 kcal');
+  await summary.getByText('계산 기준 보기', { exact: true }).click();
+  await expect(summary.locator('details p')).toContainText(
+    '체중 70kg · 등산 6.0 MET 기준의 예상값입니다.',
+  );
+  await expect(summary).not.toContainText('82.5kg');
 });
 
 test('지형 분석 탭에서만 선택 후보를 요청하고 API 통계와 툴팁을 표시한다', async ({ page }) => {

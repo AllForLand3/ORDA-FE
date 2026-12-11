@@ -14,6 +14,8 @@ import type {
   RouteSearchCandidateView,
 } from '../types/route-candidate-view';
 import {
+  formatCalorieBasis,
+  formatEstimatedCalories,
   formatEstimatedSteps,
   formatStepLengthBasis,
   isValidEstimatedSteps,
@@ -24,6 +26,7 @@ interface RouteCandidateCardProps {
   index: number;
   selected: boolean;
   onSelect: () => void;
+  selectionLabel?: string;
   onEdit?: () => void;
   // 탐색 결과 후보의 계단·시설 수. 전달하지 않으면 해당 줄을 표시하지 않는다.
   nearbyCounts?: RouteCandidateNearbyCounts;
@@ -70,6 +73,7 @@ export function RouteCandidateCard({
   index,
   selected,
   onSelect,
+  selectionLabel,
   onEdit,
   nearbyCounts,
 }: RouteCandidateCardProps) {
@@ -79,6 +83,12 @@ export function RouteCandidateCard({
     ? formatStepLengthBasis(candidate.stepLengthM)
     : null;
 
+  const calorieBasis = formatCalorieBasis(
+    candidate.estimatedCaloriesKcal,
+    candidate.calorieWeightKg,
+    candidate.calorieMet,
+  );
+
   return (
     <Card
       aria-label={`${labelPrefix} ${index + 1}: ${candidate.name}`}
@@ -86,7 +96,7 @@ export function RouteCandidateCard({
       padding="none"
     >
       <button
-        aria-label={`${labelPrefix} ${index + 1}: ${candidate.name} 선택`}
+        aria-label={selectionLabel ?? `${labelPrefix} ${index + 1}: ${candidate.name} 선택`}
         aria-pressed={selected}
         className="route-candidate__select"
         onClick={onSelect}
@@ -129,9 +139,16 @@ export function RouteCandidateCard({
           <dt>예상 걸음 수</dt>
           <dd>{formatEstimatedSteps(candidate.estimatedSteps)}</dd>
         </div>
+
+        <div>
+          <dt>예상 소모 칼로리</dt>
+          <dd>{formatEstimatedCalories(candidate.estimatedCaloriesKcal)}</dd>
+        </div>
       </dl>
 
       {stepLengthBasis ? <p className="route-candidate__step-basis">{stepLengthBasis}</p> : null}
+
+      {calorieBasis ? <p className="route-candidate__calorie-basis">{calorieBasis}</p> : null}
 
       {candidate.source === 'mock' ? (
         <div className="route-candidate__bottom">

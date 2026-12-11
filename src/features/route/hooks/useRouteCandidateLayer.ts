@@ -61,7 +61,7 @@ const ENDPOINT_STYLES = {
   }),
 } as const;
 
-function isValidLineString(candidate: RouteSearchCandidate) {
+export function isValidLineString(candidate: RouteSearchCandidate) {
   const { geometry } = candidate;
   return (
     geometry?.type === 'LineString' &&

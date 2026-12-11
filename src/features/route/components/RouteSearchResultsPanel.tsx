@@ -1,5 +1,7 @@
+import { ComparisonBaseline } from './ComparisonBaseline';
+import { Link, useSearchParams } from 'react-router-dom';
+import { routeSelection, readSelection } from '../routeComparison';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 
 import { Button, Tabs } from '@/components/ui';
 
@@ -66,6 +68,20 @@ export function RouteSearchResultsPanel({
   facilitiesContent,
   nearbyCountsById,
 }: RouteSearchResultsPanelProps) {
+  const [params] = useSearchParams();
+  const baseline = readSelection(params.get('first'));
+  const selected = state.selectedCandidate;
+  const choice = selected ? routeSelection(params, selected.rank) : null;
+  const next = new URLSearchParams({ mountainId: state.request.mountainId, step: 'locations' });
+  for (const key of ['level', 'priorities', 'facilities', 'mapMode']) {
+    const value = params.get(key);
+    if (value) next.set(key, value);
+  }
+  if (choice) next.set('first', choice);
+  const compareHref =
+    baseline && choice
+      ? '/routes/compare?' + new URLSearchParams({ first: baseline.query, second: choice })
+      : '/routes/setup?' + next;
   const comparison = (
     <div aria-busy={state.status === 'loading'} className="route-results-comparison">
       {state.status === 'ready' ? (
@@ -80,6 +96,11 @@ export function RouteSearchResultsPanel({
               selected={candidate.id === state.selectedCandidate?.id}
             />
           ))}
+          {selected && (
+            <Link className="orda-button orda-button--primary" to={compareHref}>
+              {baseline ? '이 코스와 비교' : '코스 비교하기'}
+            </Link>
+          )}
         </div>
       ) : (
         <RouteSearchStatus state={state} />
@@ -107,7 +128,7 @@ export function RouteSearchResultsPanel({
           </p>
         ) : null}
       </header>
-
+      {baseline && <ComparisonBaseline choice={baseline} />}
       <Tabs
         ariaLabel="경로 탐색 결과 정보"
         items={[

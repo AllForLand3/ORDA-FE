@@ -13,6 +13,7 @@ import type { CourseListItem } from '../types/courseList';
 
 interface MyCourseCardProps {
   course: CourseListItem;
+  selection?: { checked: boolean; disabled: boolean; toggle: () => void };
   detailHref: string;
   editHref: string;
   onExport: () => void;
@@ -46,6 +47,7 @@ function countLabel(count: number | null | undefined, dataAvailable: boolean): s
 
 export function MyCourseCard({
   course,
+  selection,
   detailHref,
   editHref,
   onExport,
@@ -58,6 +60,18 @@ export function MyCourseCard({
 
   return (
     <Card aria-label={course.courseName} className="my-course-card" padding="none">
+      {selection && (
+        <label className="compare-choice">
+          <input
+            type="checkbox"
+            checked={selection.checked}
+            disabled={selection.disabled}
+            onChange={selection.toggle}
+            aria-label={course.courseName + ' 비교 선택'}
+          />{' '}
+          비교 선택
+        </label>
+      )}
       <Link
         aria-label={`${course.courseName} 상세 보기`}
         className="my-course-card__thumbnail"

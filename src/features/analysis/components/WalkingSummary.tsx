@@ -1,4 +1,6 @@
 import {
+  formatCalorieBasis,
+  formatEstimatedCalories,
   formatEstimatedSteps,
   formatStepLengthBasis,
   isValidEstimatedSteps,
@@ -8,15 +10,30 @@ interface WalkingSummaryProps {
   lengthM?: number | null;
   estimatedSteps?: number | null;
   stepLengthM?: number | null;
+  estimatedCaloriesKcal?: number | null;
+  calorieWeightKg?: number | null;
+  calorieMet?: number | null;
 }
 
 /** 고도 분석 상태와 독립적으로 기존 경로·코스 응답의 보행 정보를 표시한다. */
-export function WalkingSummary({ lengthM, estimatedSteps, stepLengthM }: WalkingSummaryProps) {
+export function WalkingSummary({
+  lengthM,
+  estimatedSteps,
+  stepLengthM,
+  estimatedCaloriesKcal,
+  calorieWeightKg,
+  calorieMet,
+}: WalkingSummaryProps) {
   const distance =
     typeof lengthM === 'number' && Number.isFinite(lengthM) && lengthM >= 0
       ? `${lengthM.toLocaleString('ko-KR', { maximumFractionDigits: 1 })} m`
       : '정보 없음';
-  const basis = isValidEstimatedSteps(estimatedSteps) ? formatStepLengthBasis(stepLengthM) : null;
+
+  const stepLengthBasis = isValidEstimatedSteps(estimatedSteps)
+    ? formatStepLengthBasis(stepLengthM)
+    : null;
+
+  const calorieBasis = formatCalorieBasis(estimatedCaloriesKcal, calorieWeightKg, calorieMet);
 
   return (
     <section aria-label="보행 요약" className="terrain-analysis__walking-summary">
@@ -35,13 +52,19 @@ export function WalkingSummary({ lengthM, estimatedSteps, stepLengthM }: Walking
         </div>
         <div>
           <dt>예상 소모 칼로리</dt>
-          <dd>정보 없음</dd>
+          <dd>{formatEstimatedCalories(estimatedCaloriesKcal)}</dd>
         </div>
       </dl>
-      {basis ? (
+
+      {stepLengthBasis || calorieBasis ? (
         <details className="terrain-analysis__walking-basis">
           <summary>계산 기준 보기</summary>
-          <p>{basis}의 예상값이며, 개인의 보폭과 보행 환경에 따라 달라질 수 있어요.</p>
+
+          {stepLengthBasis ? (
+            <p>{stepLengthBasis}의 예상값이며, 개인의 보폭과 보행 환경에 따라 달라질 수 있어요.</p>
+          ) : null}
+
+          {calorieBasis ? <p>{calorieBasis}</p> : null}
         </details>
       ) : null}
     </section>
