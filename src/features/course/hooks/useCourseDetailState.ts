@@ -139,8 +139,10 @@ export function useCourseDetailState(editing = false) {
         ? getCourseDetailError(query.error)
         : null;
 
+  const course = error ? undefined : (mockDetail ?? query.data?.course);
+
   return {
-    course: error ? undefined : (mockDetail ?? query.data?.course),
+    course,
     snapshot: mockDetail ? undefined : query.data,
     isUnavailable: Boolean(error),
     errorTitle: error?.title ?? '',
@@ -153,7 +155,6 @@ export function useCourseDetailState(editing = false) {
     backHref,
     editHref,
     error,
-    isExportOpen: Boolean(mockDetail) && params.get('export') === '1',
 
     isLoading: !mockDetail && !invalidId && query.isPending,
     isFetching: query.isFetching,
@@ -175,18 +176,6 @@ export function useCourseDetailState(editing = false) {
       }
 
       void query.refetch();
-    },
-
-    setExportOpen: (open: boolean) => {
-      setParams(
-        (current) => {
-          const next = new URLSearchParams(current);
-          if (open) next.set('export', '1');
-          else next.delete('export');
-          return next;
-        },
-        { replace: true },
-      );
     },
 
     setTab: (value: string) => {

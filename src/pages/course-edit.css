@@ -226,3 +226,35 @@
     inset-block-end: 0;
   }
 }
+
+.course-import-page .orda-map-layout__map-surface .ol-zoom {
+  inset-block: auto 1rem;
+  inset-inline: 1rem auto;
+  flex-direction: column;
+}
+
+.course-import-page .orda-map-layout__map-surface .ol-attribution {
+  inset-block: auto 0.5rem;
+  inset-inline: auto 0.5rem;
+  max-width: calc(100% - 5.5rem);
+}
+
+@media (max-width: 47.999rem) {
+  .course-import-page .orda-map-layout__workspace {
+    --course-import-panel-height: clamp(
+      min(22rem, calc(100% - 8rem)),
+      calc(100% - 18.1875rem),
+      calc(100% - 8rem)
+    );
+  }
+
+  .course-import-page
+    .orda-responsive-panel[data-panel-size='expanded']
+    .orda-responsive-panel__surface {
+    height: var(--course-import-panel-height);
+  }
+
+  .course-import-page .orda-map-layout__workspace[data-panel-open='true'] .orda-map-layout__map {
+    inset-block-end: var(--course-import-panel-height);
+  }
+}

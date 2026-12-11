@@ -1,13 +1,24 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import logoMark from '@/assets/home/logo-mark.png';
-import { MyCoursesNavigation, MyCoursesPanel, useMyCoursesState } from '@/features/course';
+import {
+  CourseDeleteDialog,
+  exportCourse,
+  MyCoursesNavigation,
+  MyCoursesPanel,
+  useCourseDeleteState,
+  useMyCoursesState,
+} from '@/features/course';
+import { CourseExportDialog } from '@/features/route';
 import '@/features/course/components/my-courses.css';
 
 import './my-courses.css';
 
 export function MyCoursesPage() {
   const state = useMyCoursesState();
+  const deletion = useCourseDeleteState();
+  const [exportCourseId, setExportCourseId] = useState<string | null>(null);
 
   return (
     <div className="my-courses-page">
@@ -36,9 +47,28 @@ export function MyCoursesPage() {
         </div>
       </header>
       <main className="my-courses-main">
-        <MyCoursesPanel state={state} />
+        {!deletion.target && deletion.failure && (
+          <p className="my-courses-feedback" role="alert">
+            {deletion.failure}
+          </p>
+        )}
+        <MyCoursesPanel
+          state={state}
+          onExport={setExportCourseId}
+          onDelete={(id) => void deletion.openFromList(id)}
+          deletePending={deletion.pending}
+        />
       </main>
       <MyCoursesNavigation />
+      <CourseDeleteDialog state={deletion} />
+      {exportCourseId && (
+        <CourseExportDialog
+          onExport={(signal) => exportCourse(exportCourseId, signal)}
+          onOpenChange={(open) => {
+            if (!open) setExportCourseId(null);
+          }}
+        />
+      )}
     </div>
   );
 }

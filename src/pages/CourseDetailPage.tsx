@@ -32,7 +32,7 @@ import {
 
 import { MapControls, OpenLayersMap } from '@/features/map';
 import type { MapController } from '@/features/map';
-import { CourseExportDialog, RouteEditDialog } from '@/features/route';
+import { RouteEditDialog } from '@/features/route';
 
 import '@/features/analysis/analysis.css';
 import '@/features/course/components/my-courses.css';
@@ -222,14 +222,6 @@ function CourseDetailWorkspace() {
             )}
 
             <Button
-              disabled={!state.mockCourse}
-              onClick={() => state.setExportOpen(true)}
-              size="sm"
-              variant="secondary"
-            >
-              내보내기
-            </Button>
-            <Button
               disabled={state.isUnavailable || !state.snapshot?.etag || deletion.pending}
               size="sm"
               variant="danger"
@@ -352,9 +344,6 @@ function CourseDetailWorkspace() {
                 ) : null
               }
             />
-            {!state.isMock ? (
-              <p className="my-courses-demo-note">내보내기는 아직 제공하지 않습니다.</p>
-            ) : null}
           </section>
         </main>
       ) : (
@@ -370,9 +359,6 @@ function CourseDetailWorkspace() {
           candidate={{ name: state.mockCourse.name, memo: state.mockCourse.description }}
           onClose={() => setEditOpen(false)}
         />
-      ) : null}
-      {state.mockCourse && state.isExportOpen ? (
-        <CourseExportDialog courseName={state.mockCourse.name} onOpenChange={state.setExportOpen} />
       ) : null}
     </div>
   );

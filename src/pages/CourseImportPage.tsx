@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import backIcon from '@/assets/course/course-back.svg';
 import { MapPageLayout } from '@/components/layout';
-import { Button } from '@/components/ui';
 import {
   CourseImportPanel,
   CourseImportExitDialog,
@@ -29,14 +28,6 @@ export function CourseImportPage() {
               <img src={backIcon} alt="" aria-hidden="true" />
               <h1>코스 가져오기</h1>
             </Link>
-            <Button
-              type="submit"
-              form="course-import-form"
-              disabled={!state.canSave}
-              onClick={() => setPanelOpen(true)}
-            >
-              등록
-            </Button>
           </div>
         }
         mapContainerRef={targetRef}

@@ -10,9 +10,12 @@ import { MyCourseCard } from './MyCourseCard';
 
 interface MyCoursesPanelProps {
   state: ReturnType<typeof useMyCoursesState>;
+  onExport: (courseId: string) => void;
+  onDelete: (courseId: string) => void;
+  deletePending: boolean;
 }
 
-export function MyCoursesPanel({ state }: MyCoursesPanelProps) {
+export function MyCoursesPanel({ state, onExport, onDelete, deletePending }: MyCoursesPanelProps) {
   const navigate = useNavigate();
   const [choosing, setChoosing] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -150,6 +153,9 @@ export function MyCoursesPanel({ state }: MyCoursesPanelProps) {
                   detailHref={state.getDetailHref(course.courseId)}
                   editHref={state.getEditHref(course.courseId)}
                   key={course.courseId}
+                  onExport={() => onExport(course.courseId)}
+                  onDelete={() => onDelete(course.courseId)}
+                  deletePending={deletePending}
                 />
               ))}
             </div>

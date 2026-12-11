@@ -65,3 +65,43 @@ export async function deleteCourse(courseId: string, etag: string): Promise<void
     headers: { 'If-Match': requireETag(etag) },
   });
 }
+
+function exportFilename(disposition: unknown, courseId: string): string {
+  const fallback = 'course-' + courseId + '.geojson';
+  if (typeof disposition !== 'string') return fallback;
+
+  const ascii = /;\s*filename\s*=\s*(?:"([^"]+)"|([^;\s]+))/i.exec(disposition);
+  const encoded = /;\s*filename\*\s*=\s*UTF-8'[^']*'([^;\s]+)/i.exec(disposition);
+  const candidates = [ascii?.[1] ?? ascii?.[2]];
+  if (encoded) {
+    try {
+      candidates.unshift(decodeURIComponent(encoded[1]));
+    } catch {
+      // Fall back to the plain filename when the UTF-8 parameter is malformed.
+    }
+  }
+
+  return (
+    candidates.find((name) => name && /^[^/\\]+\.geojson$/i.test(name) && !/\p{Cc}/u.test(name)) ??
+    fallback
+  );
+}
+
+export async function exportCourse(
+  courseId: string,
+  signal: AbortSignal,
+): Promise<{ blob: Blob; filename: string }> {
+  const response = await apiClient.get<Blob>(
+    '/courses/' + encodeURIComponent(courseId) + '/export',
+    {
+      responseType: 'blob',
+      signal,
+    },
+  );
+  const blob = response.data;
+  if (blob.size === 0 || blob.type.split(';', 1)[0] !== 'application/geo+json') {
+    throw new Error('Invalid course export response');
+  }
+
+  return { blob, filename: exportFilename(response.headers['content-disposition'], courseId) };
+}
