@@ -1,5 +1,20 @@
 const stepFormatter = new Intl.NumberFormat('ko-KR');
 
+export function formatEstimatedDuration(durationMinutes: number | null | undefined): string {
+  if (
+    typeof durationMinutes !== 'number' ||
+    !Number.isFinite(durationMinutes) ||
+    durationMinutes < 0
+  ) {
+    return '정보 없음';
+  }
+
+  const totalMinutes = Math.round(durationMinutes);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return hours ? `${hours}시간 ${minutes}분` : `${minutes}분`;
+}
+
 const stepLengthFormatter = new Intl.NumberFormat('ko-KR', {
   maximumFractionDigits: 2,
 });

@@ -172,6 +172,7 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
         lengthM={selectedRoute.lengthM}
         estimatedSteps={selectedRoute.estimatedSteps}
         stepLengthM={selectedRoute.stepLengthM}
+        durationMinutes={selectedRoute.estTimeMin}
         estimatedCaloriesKcal={selectedRoute.estimatedCaloriesKcal}
         calorieWeightKg={selectedRoute.calorieWeightKg}
         calorieMet={selectedRoute.calorieMet}
