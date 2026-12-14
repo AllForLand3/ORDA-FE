@@ -291,6 +291,7 @@ export function RouteSetupPage() {
   return (
     <div className="route-setup-page">
       <MapPageLayout
+        mobileChatPlacement="below-header"
         header={
           <>
             <div className="route-setup-mobile-header">

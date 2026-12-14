@@ -209,6 +209,38 @@
   body:has(.orda-map-layout--with-bottom-navigation) .chat-assistant {
     --chat-launcher-bottom: calc(5rem + env(safe-area-inset-bottom, 0px) + 20px);
   }
+
+  body:has([data-mobile-chat-placement]) .chat-assistant {
+    --chat-launcher-size: 44px;
+    --chat-launcher-top: max(0.75rem, env(safe-area-inset-top, 0px));
+  }
+
+  body:has([data-mobile-chat-placement]) .chat-assistant__launcher {
+    top: var(--chat-launcher-top);
+    right: calc(50% - var(--chat-launcher-size) / 2);
+    bottom: auto;
+  }
+
+  body:has([data-mobile-chat-placement='below-header']) .chat-assistant {
+    --chat-launcher-top: calc(max(0.75rem, env(safe-area-inset-top, 0px)) + 6.5rem);
+  }
+
+  body:has([data-mobile-chat-placement='below-header']) .chat-assistant__launcher {
+    right: auto;
+    left: calc(max(1rem, env(safe-area-inset-left, 0px)) + 6.5rem);
+  }
+}
+
+@media (480px < width < 48rem) {
+  body:has([data-mobile-chat-placement]) .chat-assistant__panel {
+    top: calc(var(--chat-launcher-top) + var(--chat-launcher-size) + var(--chat-gap));
+    bottom: auto;
+    height: min(
+      560px,
+      calc(100dvh - var(--chat-launcher-top) - var(--chat-launcher-size) - var(--chat-gap) - 16px)
+    );
+    transform-origin: top center;
+  }
 }
 
 /* 좁은 화면은 아래에서 올라오는 창으로 쓴다. */
@@ -231,6 +263,11 @@
 
   body:has(.orda-map-layout--with-bottom-navigation) .chat-assistant__panel {
     bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  body:has(.orda-map-layout--with-bottom-navigation[data-mobile-chat-placement='header'])
+    .chat-assistant__panel {
+    bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
   }
 }
 

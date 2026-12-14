@@ -439,6 +439,10 @@ test('산 선택 화면에서 코스 탐색 설정으로 이동할 수 있다', 
   await expect(page.getByRole('button', { name: '코스 탐색 설정' })).toBeDisabled();
   await page.locator('.mountain-card').filter({ hasText: '북한산' }).click();
   await expect(page.getByRole('button', { name: '코스 탐색 설정' })).toBeEnabled();
+  const launcher = page.getByRole('button', { name: '이용 안내', exact: true });
+  await launcher.click();
+  await page.getByRole('button', { name: '이용 안내 닫기' }).click();
+  await expect(launcher).toBeFocused();
   await page.getByRole('button', { name: '코스 탐색 설정' }).click();
   await expect(page).toHaveURL(/\/routes\/setup\?mountainId=42$/);
   await expect(page.getByRole('heading', { name: '출발지와 도착지' })).toBeVisible();

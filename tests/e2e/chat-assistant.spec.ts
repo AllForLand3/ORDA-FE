@@ -2,6 +2,7 @@ import { expect as baseExpect, test as baseTest } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures/authenticatedTest';
+import { mockSnap } from '../fixtures/routeSnap';
 
 function errorResponse(status: number, code: string) {
   return {
@@ -84,8 +85,68 @@ test('챗봇 설정이 없으면 사용할 수 없다고 안내한다', async ({
   await expect(dialog.getByRole('alert')).toHaveText('지금은 이용 안내 챗봇을 사용할 수 없어요.');
 });
 
+for (const [width, height] of [
+  [320, 640],
+  [360, 800],
+  [390, 844],
+  [430, 932],
+  [640, 480],
+]) {
+  test(`모바일 ${width}×${height}에서 지도, 다음 버튼과 챗봇을 사용할 수 있다`, async ({
+    page,
+  }) => {
+    await mockSnap(page);
+    await page.setViewportSize({ width, height });
+    await page.goto(
+      '/routes/setup?origin=seoul-national-university-research-center&destination=gwanaksan-yeonjudae&originNode=101&destinationNode=102',
+    );
+    const launcher = page.getByRole('button', { name: '이용 안내', exact: true });
+    const next = page.getByRole('button', { name: /다음/ });
+    const surface = page.getByRole('complementary', { name: '코스 탐색 설정' });
+    await expect(next).toBeEnabled();
+    const [launcherBox, surfaceBox] = await Promise.all([
+      launcher.boundingBox(),
+      surface.boundingBox(),
+    ]);
+    if (!launcherBox || !surfaceBox) throw new Error('챗봇 버튼과 하단 패널이 보여야 합니다.');
+    expect(launcherBox.y + launcherBox.height).toBeLessThan(surfaceBox.y);
+
+    await page.getByRole('button', { name: '일반지도 보기' }).click();
+    await page.locator('.ol-zoom-in').click();
+    await launcher.click();
+    const dialog = page.getByRole('dialog', { name: '이용 안내' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: '이용 안내 닫기' }).click();
+    await expect(launcher).toBeFocused();
+    await next.click();
+    await expect(page.getByRole('heading', { name: '나의 등산 수준' })).toBeVisible();
+  });
+}
+
 baseTest('로그인하지 않으면 이용 안내 버튼을 보여주지 않는다', async ({ page }) => {
   await page.goto('/login');
   await baseExpect(page.getByRole('heading', { name: '로그인' })).toBeVisible();
   await baseExpect(page.getByRole('button', { name: '이용 안내' })).toHaveCount(0);
+});
+
+test('결과 화면의 패널 접기·펼치기와 화면 크기 변경 후에도 챗봇을 열 수 있다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/routes/results');
+  const launcher = page.getByRole('button', { name: '이용 안내', exact: true });
+  const originalTop = await launcher.evaluate((element) => getComputedStyle(element).top);
+  await page.getByRole('button', { name: '패널 접기' }).click();
+  await expect(page.getByRole('button', { name: '패널 펼치기' })).toBeVisible();
+  await launcher.click();
+  await page.getByRole('button', { name: '이용 안내 닫기' }).click();
+  await page.getByRole('button', { name: '패널 펼치기' }).click();
+  await expect(page.getByRole('heading', { name: '경로 분석 결과' })).toBeVisible();
+  await expect(launcher).toHaveCSS('top', originalTop);
+
+  for (const width of [768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(launcher).toHaveCSS('right', '20px');
+    await expect(launcher).toHaveCSS('bottom', '20px');
+    await launcher.click();
+    await page.getByRole('button', { name: '이용 안내 닫기' }).click();
+  }
 });
