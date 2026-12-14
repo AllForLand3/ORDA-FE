@@ -551,6 +551,9 @@ export function RouteSetupPanel({
 
 export interface RouteSetupFooterProps {
   state: RouteSetupState;
+  disabled: boolean;
+  onBack: () => void;
+  locationBackLabel: string;
 }
 
 function getLocationsBlockedReason(state: RouteSetupState) {
@@ -563,10 +566,15 @@ function getLocationsBlockedReason(state: RouteSetupState) {
   return null;
 }
 
-export function RouteSetupFooter({ state }: RouteSetupFooterProps) {
+export function RouteSetupFooter({
+  state,
+  disabled,
+  onBack,
+  locationBackLabel,
+}: RouteSetupFooterProps) {
   const navigate = useNavigate();
   const blockedReason = getLocationsBlockedReason(state);
-  const searchHref = state.priorities.length > 0 ? state.searchHref : null;
+  const searchHref = !disabled && state.priorities.length > 0 ? state.searchHref : null;
 
   if (state.step === 'locations') {
     return (
@@ -576,15 +584,25 @@ export function RouteSetupFooter({ state }: RouteSetupFooterProps) {
             {blockedReason}
           </p>
         ) : null}
-        <Button
-          aria-describedby="route-setup-next-help"
-          disabled={!state.canContinueFromLocations}
-          fullWidth
-          onClick={() => state.setStep('difficulty')}
-          size="lg"
-        >
-          다음 <span aria-hidden="true">→</span>
-        </Button>
+        <div className="route-setup-footer__location-actions">
+          <Button
+            className="route-setup-footer__back route-setup-footer__location-back"
+            onClick={onBack}
+            size="lg"
+            variant="secondary"
+          >
+            <span aria-hidden="true">←</span> {locationBackLabel}
+          </Button>
+          <Button
+            aria-describedby="route-setup-next-help"
+            disabled={disabled || !state.canContinueFromLocations}
+            fullWidth
+            onClick={() => state.setStep('difficulty')}
+            size="lg"
+          >
+            다음 <span aria-hidden="true">→</span>
+          </Button>
+        </div>
         <span className="route-setup-footer__help sr-only" id="route-setup-next-help">
           출발지와 도착지를 각각 선택하면 다음 단계로 갈 수 있어요.
         </span>
@@ -596,6 +614,7 @@ export function RouteSetupFooter({ state }: RouteSetupFooterProps) {
     <div className="route-setup-footer route-setup-footer--split">
       <Button
         className="route-setup-footer__back"
+        disabled={disabled}
         onClick={() => state.setStep(state.step === 'conditions' ? 'difficulty' : 'locations')}
         size="lg"
         variant="secondary"
@@ -605,6 +624,7 @@ export function RouteSetupFooter({ state }: RouteSetupFooterProps) {
       {state.step === 'difficulty' ? (
         <Button
           className="route-setup-footer__next"
+          disabled={disabled}
           onClick={() => state.setStep('conditions')}
           size="lg"
         >

@@ -291,6 +291,22 @@ test('출발지와 도착지 없이 조건 단계로 직접 진입하면 탐색�
   await expect(page.getByText('출발지와 도착지를 먼저 선택해주세요.')).toBeVisible();
 });
 
+test('데스크톱은 산 조회를 할 수 없어도 산 선택으로 돌아갈 수 있다', async ({ page }) => {
+  await page.goto('/routes/setup?mountainId=invalid');
+  await expect(page.getByRole('button', { name: /다음/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '뒤로 가기' })).toBeHidden();
+  await page.getByRole('button', { name: '산 선택으로' }).click();
+  await expect(page).toHaveURL('/mountains');
+});
+
+test('모바일은 출도착 화면에서 기존 상단 뒤로 가기를 사용한다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/routes/setup');
+  await expect(page.getByRole('button', { name: '산 선택으로' })).toBeHidden();
+  await page.getByRole('button', { name: '뒤로 가기' }).click();
+  await expect(page).toHaveURL('/mountains');
+});
+
 test('웹 패널의 접기 문구와 제목 체계는 산 탐색과 동일하다', async ({ page }) => {
   await page.route('**/api/mountains?*', (route) =>
     route.fulfill({
@@ -477,5 +493,10 @@ test('설정된 출발지도 지도에서 새 좌표로 다시 선택할 수 있
   await page.getByRole('button', { name: '출발지로 설정' }).click();
   await expect(page.getByText('지도에서 직접 선택')).toBeVisible();
   await expect(page.getByRole('button', { name: /관악산 연주대/ })).toBeVisible();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.searchParams.get('originNode') === '900' &&
+      url.searchParams.get('destinationNode') === '102',
+  );
   await expect(page.getByRole('button', { name: /다음/ })).toBeEnabled();
 });

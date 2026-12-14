@@ -238,9 +238,12 @@ export function RouteSetupPage() {
             : null;
 
   const focusedPlace = state.pendingPlace ?? state.origin ?? state.destination;
+  const isChoosingLocation = Boolean(
+    state.searchRole || state.pendingPlace || state.isMapSelectionMode,
+  );
 
   function goBack() {
-    if (state.searchRole || state.pendingPlace || state.isMapSelectionMode) {
+    if (isChoosingLocation) {
       state.closeSearch();
     } else if (state.step === 'conditions') {
       state.setStep('difficulty');
@@ -404,13 +407,20 @@ export function RouteSetupPage() {
           </>
         }
         panelFooter={
-          <fieldset
-            aria-label="코스 설정 단계 이동"
-            className="route-setup-gate"
-            disabled={!canConfigure}
-          >
-            <RouteSetupFooter state={state} />
-          </fieldset>
+          <div aria-label="코스 설정 단계 이동" role="group">
+            <RouteSetupFooter
+              disabled={!canConfigure}
+              locationBackLabel={
+                isChoosingLocation
+                  ? '지점 선택 닫기'
+                  : comparisonBase
+                    ? '첫 번째 결과로'
+                    : '산 선택으로'
+              }
+              onBack={goBack}
+              state={state}
+            />
+          </div>
         }
         panelCloseText="접기"
         panelLabel="코스 탐색 설정"
