@@ -185,7 +185,7 @@ export function useRouteSetupState(places: readonly RoutePlace[] = ROUTE_PLACE_M
     // 두 지점이 모두 등산로 노드에 연결되고 서로 다른 노드일 때만 진행한다 (Backend ROUTE_SAME_POINT와 같은 기준).
     canContinueFromLocations: canSearch,
     canSearch,
-    // 탐색 API에는 산·노드 ID만 보낸다. 수준·탐색 기준·비교 정보는 화면 상태로만 URL에 남는다.
+    // 결과 화면은 산·노드 ID와 탐색 기준으로 요청을 만들고 수준과 비교 정보는 URL에 유지한다.
     searchHref: canSearch ? `/routes/results?${searchParams}` : null,
     setStep: (nextStep: RouteSetupStep) => update((next) => next.set('step', nextStep), false),
     openSearch: (role: RoutePointRole) =>

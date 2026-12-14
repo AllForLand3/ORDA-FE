@@ -57,7 +57,11 @@ export type RouteDifficulty = (typeof ROUTE_DIFFICULTIES)[number]['id'];
 
 export const ROUTE_PRIORITIES = [
   { id: 'distance', label: '거리 우선', description: '이동 거리가 짧은 경로를 찾아요' },
-  { id: 'gentle-slope', label: '완만한 경사', description: '경사 부담이 적은 경로를 찾아요' },
+  {
+    id: 'gentle-slope',
+    label: '완만한 경사',
+    description: '이동 거리와 진행 방향의 오르막 부담을 함께 고려해요',
+  },
 ] as const;
 
 export type RoutePriority = (typeof ROUTE_PRIORITIES)[number]['id'];

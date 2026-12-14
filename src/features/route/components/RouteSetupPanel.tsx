@@ -479,9 +479,7 @@ export function RouteSetupPanel({
             어떤 코스를 원하시나요?
           </h1>
           <fieldset className="route-setup-condition-group">
-            <legend>
-              탐색 기준 <small>(현재는 거리 우선만 반영돼요)</small>
-            </legend>
+            <legend>탐색 기준</legend>
             <div className="route-setup-priorities">
               {ROUTE_PRIORITIES.map((item, index) => {
                 const selected = state.priorities.includes(item.id);
