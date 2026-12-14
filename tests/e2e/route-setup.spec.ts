@@ -72,7 +72,7 @@ test('출발·도착 선택, 위치 확인, 조건 설정과 이전 이동에서
   await expect(page.getByRole('heading', { name: '어떤 코스를 원하시나요?' })).toBeVisible();
   await expect(page.getByRole('button', { name: '맞춤 경로 탐색하기' })).toBeDisabled();
   await expect(
-    page.getByText('탐색 기준과 비교 정보를 각각 하나 이상 선택해주세요.'),
+    page.getByRole('note').filter({ hasText: '탐색 기준을 하나 이상 선택해주세요.' }),
   ).toBeVisible();
 
   await page.goBack();
@@ -254,7 +254,7 @@ test('탐색 기준과 비교 정보는 기본 선택 없이 항목별로 독립
 
   await distance.click();
   await expect(distance).toHaveAttribute('aria-pressed', 'true');
-  await expect(explore).toBeDisabled();
+  await expect(explore).toBeEnabled();
   await expect(distance.locator('.route-setup-priority__icon')).toHaveCSS(
     'background-color',
     'rgb(0, 143, 104)',
@@ -275,6 +275,13 @@ test('탐색 기준과 비교 정보는 기본 선택 없이 항목별로 독립
   await restroom.click();
   await expect(restroom).toHaveAttribute('aria-pressed', 'false');
   await expect(shelter).toHaveAttribute('aria-pressed', 'true');
+  await shelter.click();
+  await expect(explore).toBeEnabled();
+  await explore.click();
+  await expect(page).toHaveURL(/\/routes\/results\?/);
+  const resultParams = new URL(page.url()).searchParams;
+  expect(resultParams.get('priorities')).toBe('gentle-slope');
+  expect(resultParams.has('facilities')).toBe(false);
 });
 
 test('출발지와 도착지 없이 조건 단계로 직접 진입하면 탐색할 수 없다', async ({ page }) => {
