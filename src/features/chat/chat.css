@@ -208,22 +208,23 @@
 
 @media (max-width: 47.999rem) {
   body:has(.orda-map-layout--with-bottom-navigation) .chat-assistant {
-    --chat-bottom-navigation-height: calc(5rem + env(safe-area-inset-bottom, 0px));
+    --chat-bottom-navigation-height: calc(
+      var(--chat-bottom-navigation-size, 5rem) + env(safe-area-inset-bottom, 0px)
+    );
     --chat-launcher-bottom: calc(var(--chat-bottom-navigation-height) + 20px);
   }
 
-  body:has(.orda-map-layout--with-bottom-navigation[data-mobile-chat-placement='header'])
-    .chat-assistant {
-    --chat-bottom-navigation-height: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+  body:has([data-mobile-chat-placement='header']) .chat-assistant {
+    --chat-bottom-navigation-size: 5.25rem;
+  }
 
-    .chat-assistant__panel {
-      overflow-y: auto;
-      overscroll-behavior-y: contain;
-    }
+  body:has([data-mobile-chat-placement='header']) .chat-assistant__panel {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
 
-    .chat-assistant__messages {
-      min-block-size: 6rem;
-    }
+  body:has([data-mobile-chat-placement='header']) .chat-assistant__messages {
+    min-block-size: 6rem;
   }
 
   body:has([data-mobile-chat-placement]) .chat-assistant {
