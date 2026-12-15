@@ -638,6 +638,45 @@ test('서비스 영역 로딩과 빈 결과를 지도 근처에 구분해 안내
   );
 });
 
+for (const [width, height] of [
+  [320, 640],
+  [390, 844],
+]) {
+  test(`${width}px에서 서비스 영역 오류 안내가 헤더와 지도 컨트롤에 가려지지 않는다`, async ({
+    page,
+  }) => {
+    await installMountainRoute(page);
+    await page.route('**/api/mountains/1/service-area', (route) =>
+      route.fulfill({
+        status: 500,
+        json: { status: 500, code: 'INTERNAL_SERVER_ERROR', message: '조회 실패' },
+      }),
+    );
+    await page.setViewportSize({ width, height });
+    await page.goto('/mountains');
+    await page.locator('.mountain-card').filter({ hasText: '관악산' }).click();
+
+    const note = page.getByRole('alert').filter({ hasText: '서비스 영역을 불러오지 못했어요.' });
+    await expect(note).toHaveText('서비스 영역을 불러오지 못했어요.');
+    await expect(note).toBeInViewport({ ratio: 1 });
+    const noteBox = await note.boundingBox();
+    if (!noteBox) throw new Error('서비스 영역 오류 안내가 보여야 합니다.');
+    for (const overlay of [
+      page.getByRole('button', { name: '이용 안내', exact: true }),
+      page.locator('.orda-map-layout__header'),
+      page.getByRole('group', { name: '지도 컨트롤' }),
+      page.locator('.ol-zoom'),
+      page.locator('.ol-attribution'),
+      page.getByRole('complementary', { name: '산 선택 패널' }),
+    ]) {
+      await expect(overlay).toBeVisible();
+      const box = await overlay.boundingBox();
+      if (!box) throw new Error('지도 위 UI가 보여야 합니다.');
+      expect(box.y + box.height <= noteBox.y || noteBox.y + noteBox.height <= box.y).toBe(true);
+    }
+  });
+}
+
 test('서비스 영역 조회 실패를 안내하면서 산 선택 지도는 유지한다', async ({ page }) => {
   await installMountainRoute(page);
   await page.route('**/api/mountains/1/service-area', (route) =>

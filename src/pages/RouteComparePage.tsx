@@ -82,9 +82,9 @@ function Pair({ first, second }: { first: Choice; second: Choice }) {
   const labels = [
     '출발지',
     '도착지',
-    '등산 수준',
-    '선택한 탐색 기준',
-    '선택한 비교 정보',
+    '등산 수준 (참고용)',
+    '탐색에 요청한 기준',
+    '선택한 비교 정보 (참고용)',
     '적용된 탐색 기준',
     '거리',
     '예상 시간',
@@ -175,7 +175,7 @@ function Pair({ first, second }: { first: Choice; second: Choice }) {
                 {
                   value: 'conditions',
                   label: '입력 조건',
-                  content: metrics([2, 3, 4], '코스별로 선택한 탐색 조건'),
+                  content: metrics([3, 2, 4], '탐색 기준과 참고용으로 선택한 정보'),
                 },
               ]}
             />

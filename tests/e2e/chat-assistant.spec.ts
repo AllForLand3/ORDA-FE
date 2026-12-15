@@ -129,6 +129,29 @@ baseTest('로그인하지 않으면 이용 안내 버튼을 보여주지 않는�
   await baseExpect(page.getByRole('button', { name: '이용 안내' })).toHaveCount(0);
 });
 
+for (const path of ['/mountains', '/routes/results']) {
+  test(`667×375의 ${path}에서 채팅을 연 채 하단 메뉴를 이동할 수 있다`, async ({ page }) => {
+    await page.route('**/api/mountains?*', (route) =>
+      route.fulfill({ json: { items: [], page: 0, size: 10, totalElements: 0, totalPages: 0 } }),
+    );
+    await page.setViewportSize({ width: 667, height: 375 });
+    await page.goto(path);
+
+    await page.getByRole('button', { name: '이용 안내', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: '이용 안내' });
+    const navigation = page.getByRole('navigation', { name: /내비게이션/ });
+    await expect(dialog).toBeVisible();
+    await expect(navigation).toBeVisible();
+    const panelBox = await dialog.boundingBox();
+    const menuBox = await navigation.boundingBox();
+    if (!panelBox || !menuBox) throw new Error('채팅 패널과 하단 내비게이션이 보여야 합니다.');
+    expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(menuBox.y);
+
+    await navigation.getByRole('link', { name: '내 코스' }).click();
+    await expect(page).toHaveURL(/\/my-courses$/);
+  });
+}
+
 test('결과 화면의 패널 접기·펼치기와 화면 크기 변경 후에도 챗봇을 열 수 있다', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/routes/results');

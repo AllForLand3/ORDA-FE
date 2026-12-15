@@ -277,8 +277,16 @@ test('탐색 기준과 비교 정보는 기본 선택 없이 항목별로 독립
   await expect(shelter).toHaveAttribute('aria-pressed', 'true');
   await shelter.click();
   await expect(explore).toBeEnabled();
+  await page.route('**/api/routes/search', async (route) => {
+    const request = route.request();
+    expect(request.method()).toBe('POST');
+    const { mountainId, startNodeId, endNodeId, priorityConditions } = request.postDataJSON();
+    expect(priorityConditions).toEqual(['GENTLE_SLOPE']);
+    await route.fulfill({ json: { mountainId, startNodeId, endNodeId, candidates: [] } });
+  });
   await explore.click();
   await expect(page).toHaveURL(/\/routes\/results\?/);
+  await expect(page.getByText('탐색된 경로 후보가 없어요')).toBeVisible();
   const resultParams = new URL(page.url()).searchParams;
   expect(resultParams.get('priorities')).toBe('gentle-slope');
   expect(resultParams.has('facilities')).toBe(false);
