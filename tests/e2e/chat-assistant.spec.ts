@@ -130,7 +130,12 @@ baseTest('로그인하지 않으면 이용 안내 버튼을 보여주지 않는�
 });
 
 for (const path of ['/mountains', '/routes/results']) {
-  test(`667×375의 ${path}에서 채팅을 연 채 하단 메뉴를 이동할 수 있다`, async ({ page }) => {
+  test(`667×375의 ${path}에서 채팅을 보내고 열린 채 하단 메뉴를 이동할 수 있다`, async ({
+    page,
+  }) => {
+    const question = '경로는 어떻게 탐색해요?';
+    const reply = '산 선택 화면에서 시작해요.';
+    const requests = await mockChat(page, () => ({ status: 200, json: { reply } }));
     await page.route('**/api/mountains?*', (route) =>
       route.fulfill({ json: { items: [], page: 0, size: 10, totalElements: 0, totalPages: 0 } }),
     );
@@ -147,6 +152,20 @@ for (const path of ['/mountains', '/routes/results']) {
     if (!panelBox || !menuBox) throw new Error('채팅 패널과 하단 내비게이션이 보여야 합니다.');
     expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(menuBox.y);
 
+    const input = dialog.getByRole('textbox', { name: '질문' });
+    const send = dialog.getByRole('button', { name: '보내기' });
+    await input.fill(question);
+    await dialog.getByRole('heading', { name: '이용 안내' }).hover();
+    await page.mouse.wheel(0, 250);
+    await expect(send).toBeInViewport({ ratio: 1 });
+    await send.click();
+
+    const answer = dialog.getByRole('listitem').filter({ hasText: reply });
+    await expect(answer).toBeVisible();
+    expect(requests).toEqual([{ messages: [{ role: 'user', content: question }] }]);
+    await page.mouse.wheel(0, -250);
+    await expect(answer).toBeInViewport({ ratio: 1 });
+    await expect(dialog).toBeVisible();
     await navigation.getByRole('link', { name: '내 코스' }).click();
     await expect(page).toHaveURL(/\/my-courses$/);
   });

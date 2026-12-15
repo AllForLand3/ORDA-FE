@@ -215,6 +215,15 @@
   body:has(.orda-map-layout--with-bottom-navigation[data-mobile-chat-placement='header'])
     .chat-assistant {
     --chat-bottom-navigation-height: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+
+    .chat-assistant__panel {
+      overflow-y: auto;
+      overscroll-behavior-y: contain;
+    }
+
+    .chat-assistant__messages {
+      min-block-size: 6rem;
+    }
   }
 
   body:has([data-mobile-chat-placement]) .chat-assistant {
