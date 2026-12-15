@@ -233,7 +233,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/routes/nearby', (route) => route.fulfill({ json: EMPTY_NEARBY }));
 });
 
-test('후보를 바꾸면 보행 요약의 칼로리와 계산 기준도 선택한 서버 값으로 바뀐다', async ({
+test('후보를 바꾸면 보행 요약의 예상 시간과 칼로리가 선택한 서버 값으로 바뀐다', async ({
   page,
 }) => {
   await page.route('**/api/routes/search', (route) =>
@@ -242,6 +242,7 @@ test('후보를 바꾸면 보행 요약의 칼로리와 계산 기준도 선택�
         ...SEARCH_RESPONSE,
         candidates: SEARCH_RESPONSE.candidates.map((candidate, index) => ({
           ...candidate,
+          estTimeMin: index === 0 ? 65.4 : 0,
           estimatedCaloriesKcal: index === 0 ? 1176 : 0,
           calorieWeightKg: index === 0 ? 82.5 : 70,
           calorieMet: index === 0 ? 7.5 : 6,
@@ -254,6 +255,10 @@ test('후보를 바꾸면 보행 요약의 칼로리와 계산 기준도 선택�
   await openTerrain(page);
 
   const summary = page.getByRole('region', { name: '보행 요약', exact: true });
+  const duration = summary
+    .locator('dl > div')
+    .filter({ has: page.getByText('예상 시간', { exact: true }) })
+    .getByRole('definition');
   const calorie = summary
     .locator('dl > div')
     .filter({
@@ -261,12 +266,14 @@ test('후보를 바꾸면 보행 요약의 칼로리와 계산 기준도 선택�
     })
     .getByRole('definition');
   await expect(calorie).toHaveText('1,176 kcal');
+  await expect(duration).toHaveText('1시간 5분');
   await summary.getByText('계산 기준 보기', { exact: true }).click();
   await expect(summary.locator('details p')).toContainText(
     '체중 82.5kg · 등산 7.5 MET 기준의 예상값입니다.',
   );
 
   await selectCandidate(page, 2);
+  await expect(duration).toHaveText('0분');
   await expect(calorie).toHaveText('0 kcal');
   await summary.getByText('계산 기준 보기', { exact: true }).click();
   await expect(summary.locator('details p')).toContainText(
@@ -373,7 +380,11 @@ test('후보를 바꾸면 그래프와 통계가 바뀌고 이전 후보는 캐�
     }),
   ).toBeVisible();
 
-  await expect(page.locator('[aria-label="보행 요약 지표"] dd').first()).toHaveText('75 m');
+  const walkingSummary = page.getByRole('region', { name: '보행 요약', exact: true });
+  await expect(walkingSummary.getByRole('definition').first()).toHaveText('75 m');
+  await expect(
+    walkingSummary.locator('dl > div').filter({ hasText: '예상 시간' }).getByRole('definition'),
+  ).toHaveText('정보 없음');
   await expect(metrics(page)).toHaveText(['15 m', '0 m', '215 m', '200 m']);
 
   expect((await readChart(page)).data).toEqual([

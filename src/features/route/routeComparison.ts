@@ -25,6 +25,13 @@ const PRIORITY_CONDITIONS = new Map<string, RouteSearchPriorityCondition>([
   ['gentle-slope', 'GENTLE_SLOPE'],
 ]);
 
+export function getPriorityConditionLabel(condition: string) {
+  return (
+    ROUTE_PRIORITIES.find((item) => PRIORITY_CONDITIONS.get(item.id) === condition)?.label ??
+    condition
+  );
+}
+
 export function readPriorityConditions(value: string | null): RouteSearchPriorityCondition[] {
   const conditions = new Set<RouteSearchPriorityCondition>();
 

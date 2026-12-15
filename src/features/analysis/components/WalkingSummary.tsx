@@ -1,6 +1,7 @@
 import {
   formatCalorieBasis,
   formatEstimatedCalories,
+  formatEstimatedDuration,
   formatEstimatedSteps,
   formatStepLengthBasis,
   isValidEstimatedSteps,
@@ -8,6 +9,7 @@ import {
 
 interface WalkingSummaryProps {
   lengthM?: number | null;
+  durationMinutes?: number | null;
   estimatedSteps?: number | null;
   stepLengthM?: number | null;
   estimatedCaloriesKcal?: number | null;
@@ -18,6 +20,7 @@ interface WalkingSummaryProps {
 /** 고도 분석 상태와 독립적으로 기존 경로·코스 응답의 보행 정보를 표시한다. */
 export function WalkingSummary({
   lengthM,
+  durationMinutes,
   estimatedSteps,
   stepLengthM,
   estimatedCaloriesKcal,
@@ -44,7 +47,7 @@ export function WalkingSummary({
         </div>
         <div>
           <dt>예상 시간</dt>
-          <dd>정보 없음</dd>
+          <dd>{formatEstimatedDuration(durationMinutes)}</dd>
         </div>
         <div>
           <dt>예상 걸음 수</dt>

@@ -72,7 +72,7 @@ test('출발·도착 선택, 위치 확인, 조건 설정과 이전 이동에서
   await expect(page.getByRole('heading', { name: '어떤 코스를 원하시나요?' })).toBeVisible();
   await expect(page.getByRole('button', { name: '맞춤 경로 탐색하기' })).toBeDisabled();
   await expect(
-    page.getByText('탐색 기준과 비교 정보를 각각 하나 이상 선택해주세요.'),
+    page.getByRole('note').filter({ hasText: '탐색 기준을 하나 이상 선택해주세요.' }),
   ).toBeVisible();
 
   await page.goBack();
@@ -254,7 +254,7 @@ test('탐색 기준과 비교 정보는 기본 선택 없이 항목별로 독립
 
   await distance.click();
   await expect(distance).toHaveAttribute('aria-pressed', 'true');
-  await expect(explore).toBeDisabled();
+  await expect(explore).toBeEnabled();
   await expect(distance.locator('.route-setup-priority__icon')).toHaveCSS(
     'background-color',
     'rgb(0, 143, 104)',
@@ -275,6 +275,21 @@ test('탐색 기준과 비교 정보는 기본 선택 없이 항목별로 독립
   await restroom.click();
   await expect(restroom).toHaveAttribute('aria-pressed', 'false');
   await expect(shelter).toHaveAttribute('aria-pressed', 'true');
+  await shelter.click();
+  await expect(explore).toBeEnabled();
+  await page.route('**/api/routes/search', async (route) => {
+    const request = route.request();
+    expect(request.method()).toBe('POST');
+    const { mountainId, startNodeId, endNodeId, priorityConditions } = request.postDataJSON();
+    expect(priorityConditions).toEqual(['GENTLE_SLOPE']);
+    await route.fulfill({ json: { mountainId, startNodeId, endNodeId, candidates: [] } });
+  });
+  await explore.click();
+  await expect(page).toHaveURL(/\/routes\/results\?/);
+  await expect(page.getByText('탐색된 경로 후보가 없어요')).toBeVisible();
+  const resultParams = new URL(page.url()).searchParams;
+  expect(resultParams.get('priorities')).toBe('gentle-slope');
+  expect(resultParams.has('facilities')).toBe(false);
 });
 
 test('출발지와 도착지 없이 조건 단계로 직접 진입하면 탐색할 수 없다', async ({ page }) => {
@@ -282,6 +297,22 @@ test('출발지와 도착지 없이 조건 단계로 직접 진입하면 탐색�
 
   await expect(page.getByRole('button', { name: '맞춤 경로 탐색하기' })).toBeDisabled();
   await expect(page.getByText('출발지와 도착지를 먼저 선택해주세요.')).toBeVisible();
+});
+
+test('데스크톱은 산 조회를 할 수 없어도 산 선택으로 돌아갈 수 있다', async ({ page }) => {
+  await page.goto('/routes/setup?mountainId=invalid');
+  await expect(page.getByRole('button', { name: /다음/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '뒤로 가기' })).toBeHidden();
+  await page.getByRole('button', { name: '산 선택으로' }).click();
+  await expect(page).toHaveURL('/mountains');
+});
+
+test('모바일은 출도착 화면에서 기존 상단 뒤로 가기를 사용한다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/routes/setup');
+  await expect(page.getByRole('button', { name: '산 선택으로' })).toBeHidden();
+  await page.getByRole('button', { name: '뒤로 가기' }).click();
+  await expect(page).toHaveURL('/mountains');
 });
 
 test('웹 패널의 접기 문구와 제목 체계는 산 탐색과 동일하다', async ({ page }) => {
@@ -416,6 +447,10 @@ test('산 선택 화면에서 코스 탐색 설정으로 이동할 수 있다', 
   await expect(page.getByRole('button', { name: '코스 탐색 설정' })).toBeDisabled();
   await page.locator('.mountain-card').filter({ hasText: '북한산' }).click();
   await expect(page.getByRole('button', { name: '코스 탐색 설정' })).toBeEnabled();
+  const launcher = page.getByRole('button', { name: '이용 안내', exact: true });
+  await launcher.click();
+  await page.getByRole('button', { name: '이용 안내 닫기' }).click();
+  await expect(launcher).toBeFocused();
   await page.getByRole('button', { name: '코스 탐색 설정' }).click();
   await expect(page).toHaveURL(/\/routes\/setup\?mountainId=42$/);
   await expect(page.getByRole('heading', { name: '출발지와 도착지' })).toBeVisible();
@@ -470,5 +505,10 @@ test('설정된 출발지도 지도에서 새 좌표로 다시 선택할 수 있
   await page.getByRole('button', { name: '출발지로 설정' }).click();
   await expect(page.getByText('지도에서 직접 선택')).toBeVisible();
   await expect(page.getByRole('button', { name: /관악산 연주대/ })).toBeVisible();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.searchParams.get('originNode') === '900' &&
+      url.searchParams.get('destinationNode') === '102',
+  );
   await expect(page.getByRole('button', { name: /다음/ })).toBeEnabled();
 });

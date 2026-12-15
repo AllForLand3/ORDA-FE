@@ -172,6 +172,7 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
         lengthM={selectedRoute.lengthM}
         estimatedSteps={selectedRoute.estimatedSteps}
         stepLengthM={selectedRoute.stepLengthM}
+        durationMinutes={selectedRoute.estTimeMin}
         estimatedCaloriesKcal={selectedRoute.estimatedCaloriesKcal}
         calorieWeightKg={selectedRoute.calorieWeightKg}
         calorieMet={selectedRoute.calorieMet}
@@ -196,6 +197,7 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
       }`}
     >
       <MapPageLayout
+        mobileChatPlacement="header"
         bottomNavigation={
           <RouteResultsNavigation routeHref={`${location.pathname}${location.search}`} />
         }
@@ -260,6 +262,7 @@ function MockRouteResults() {
         bottomNavigation={<RouteResultsNavigation routeHref="/routes/setup" />}
         bottomNavigationLabel="코스 결과 내비게이션"
         header={<MountainHeader />}
+        mobileChatPlacement="header"
         mapContainerRef={mapContainerRef}
         mapContent={
           <OpenLayersMap onControllerChange={setController} targetRef={mapContainerRef} />

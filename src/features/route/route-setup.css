@@ -733,6 +733,22 @@
   gap: 0.75rem;
 }
 
+.route-setup-footer .route-setup-footer__location-back {
+  display: none;
+}
+
+@media (min-width: 48rem) {
+  .route-setup-footer__location-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .route-setup-footer .route-setup-footer__location-back {
+    display: inline-flex;
+  }
+}
+
 .route-setup-footer__back,
 .route-setup-footer__next {
   min-width: 0;

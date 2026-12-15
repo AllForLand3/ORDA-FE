@@ -376,6 +376,14 @@ test('선택한 두 탐색 결과를 비교하고 새로고침 후에도 후보�
   await page.getByRole('button', { name: /경로 후보 1:.*선택/ }).click();
   await page.getByRole('link', { name: '이 코스와 비교' }).click();
   await expect(page.getByRole('row', { name: /거리 860/ })).toContainText('1,234.5 m');
+  await expect(page.getByRole('row', { name: /적용된 탐색 기준/ }).getByRole('cell')).toHaveText([
+    '거리 우선',
+    '거리 우선',
+  ]);
+  await page.getByRole('tab', { name: '입력 조건' }).click();
+  await expect(page.getByRole('rowheader', { name: '탐색에 요청한 기준' })).toBeVisible();
+  await expect(page.getByRole('rowheader', { name: '등산 수준 (참고용)' })).toBeVisible();
+  await expect(page.getByRole('rowheader', { name: '선택한 비교 정보 (참고용)' })).toBeVisible();
   await page.reload();
   await page.getByRole('tab', { name: '주변 지점' }).click();
   await expect(page.getByRole('row', { name: /계단 지점/ }).getByRole('cell')).toHaveText([

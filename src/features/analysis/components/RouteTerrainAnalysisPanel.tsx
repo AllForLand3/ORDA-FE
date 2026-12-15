@@ -16,6 +16,7 @@ interface RouteTerrainAnalysisPanelProps {
   geometry: GeoJsonLineString;
   userId: string | undefined;
   lengthM?: number | null;
+  durationMinutes?: number | null;
   estimatedSteps?: number | null;
   stepLengthM?: number | null;
   estimatedCaloriesKcal?: number | null;
@@ -30,6 +31,7 @@ export function RouteTerrainAnalysisPanel({
   geometry,
   userId,
   lengthM,
+  durationMinutes,
   estimatedSteps,
   stepLengthM,
   estimatedCaloriesKcal,
@@ -67,6 +69,7 @@ export function RouteTerrainAnalysisPanel({
 
       <WalkingSummary
         lengthM={result?.lengthM ?? lengthM}
+        durationMinutes={durationMinutes}
         estimatedSteps={estimatedSteps}
         stepLengthM={stepLengthM}
         estimatedCaloriesKcal={estimatedCaloriesKcal}

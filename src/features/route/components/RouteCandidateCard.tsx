@@ -16,6 +16,7 @@ import type {
 import {
   formatCalorieBasis,
   formatEstimatedCalories,
+  formatEstimatedDuration,
   formatEstimatedSteps,
   formatStepLengthBasis,
   isValidEstimatedSteps,
@@ -40,17 +41,9 @@ function formatDistance(distanceM: number) {
   return distanceM < 1000 ? `${Math.round(distanceM)}m` : `${(distanceM / 1000).toFixed(2)}km`;
 }
 
-function formatDuration(durationMinutes: number | null) {
-  if (durationMinutes === null || !Number.isFinite(durationMinutes)) return MISSING_VALUE;
-  const totalMinutes = Math.round(durationMinutes);
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  return hours ? `${hours}시간 ${minutes}분` : `${minutes}분`;
-}
-
 function formatElevation(elevationM: number | null) {
   // API 단위는 m다. 거리 표시처럼 정수 m로 반올림한다.
-  if (elevationM === null || !Number.isFinite(elevationM)) return MISSING_VALUE;
+  if (elevationM === null || !Number.isFinite(elevationM) || elevationM < 0) return MISSING_VALUE;
   return `${Math.round(elevationM)}m`;
 }
 
@@ -62,7 +55,7 @@ function formatCount(count: number | null) {
 function getRouteSearchMetrics(candidate: RouteSearchCandidateView) {
   return [
     { label: '거리', value: formatDistance(candidate.distanceM) },
-    { label: '예상 시간', value: formatDuration(candidate.durationMinutes) },
+    { label: '예상 시간', value: formatEstimatedDuration(candidate.durationMinutes) },
     { label: '누적 상승', value: formatElevation(candidate.ascentM) },
   ];
 }
