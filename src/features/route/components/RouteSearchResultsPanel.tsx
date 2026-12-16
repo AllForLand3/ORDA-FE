@@ -15,6 +15,7 @@ interface RouteSearchResultsPanelProps {
   terrainContent?: ReactNode;
   facilitiesContent?: ReactNode;
   nearbyCountsById?: ReadonlyMap<string, RouteCandidateNearbyCounts>;
+  saveAction?: ReactNode;
 }
 
 function NotConnectedNotice({ title }: { title: string }) {
@@ -67,6 +68,7 @@ export function RouteSearchResultsPanel({
   terrainContent,
   facilitiesContent,
   nearbyCountsById,
+  saveAction,
 }: RouteSearchResultsPanelProps) {
   const [params] = useSearchParams();
   const baseline = readSelection(params.get('first'));
@@ -97,9 +99,14 @@ export function RouteSearchResultsPanel({
             />
           ))}
           {selected && (
-            <Link className="orda-button orda-button--primary" to={compareHref}>
-              {baseline ? '이 코스와 비교' : '코스 비교하기'}
-            </Link>
+            <div
+              className={`route-results-actions${saveAction ? ' route-results-actions--with-save' : ''}`}
+            >
+              {saveAction}
+              <Link className="orda-button orda-button--primary" to={compareHref}>
+                {baseline ? '이 코스와 비교' : '코스 비교하기'}
+              </Link>
+            </div>
           )}
         </div>
       ) : (

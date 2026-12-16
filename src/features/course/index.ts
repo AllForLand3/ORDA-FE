@@ -36,3 +36,4 @@ export { useCourseDeleteState } from './hooks/useCourseDeleteState';
 export { CourseDeleteDialog } from './components/CourseDeleteDialog';
 export { useCourseImportState } from './hooks/useCourseImportState';
 export { CourseImportPanel, CourseImportExitDialog } from './components/CourseImportPanel';
+export { SaveRouteCandidateAction } from './components/SaveRouteCandidateAction';

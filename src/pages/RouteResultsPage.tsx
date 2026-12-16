@@ -14,7 +14,11 @@ import {
 } from '@/features/analysis';
 import type { NearbyPlace } from '@/features/analysis';
 import { useAuth } from '@/features/auth';
-import { MountainHeader, useMountainDetailQuery } from '@/features/course';
+import {
+  MountainHeader,
+  SaveRouteCandidateAction,
+  useMountainDetailQuery,
+} from '@/features/course';
 import { MapControls, OpenLayersMap } from '@/features/map';
 import { RouteMapControls } from './RouteMapControls';
 import type { MapController } from '@/features/map';
@@ -233,6 +237,16 @@ function RouteSearchResults({ request }: { request: RouteSearchRequest }) {
               ) : undefined
             }
             nearbyCountsById={nearbyCountsById}
+            saveAction={
+              selected && selectedRoute ? (
+                <SaveRouteCandidateAction
+                  key={`${state.request.mountainId}:${selected.rank}`}
+                  mountainId={state.request.mountainId}
+                  geometry={selectedRoute.geometry}
+                  suggestedName={[mountainName, selected.name].filter(Boolean).join(' ')}
+                />
+              ) : undefined
+            }
             state={state}
           />
         }

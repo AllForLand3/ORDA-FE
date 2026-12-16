@@ -19,6 +19,7 @@ export interface DialogProps {
   children: ReactNode;
   footer?: ReactNode;
   closeLabel?: string;
+  className?: string;
 }
 
 export function Dialog({
@@ -29,6 +30,7 @@ export function Dialog({
   eyebrow,
   children,
   footer,
+  className,
   closeLabel = '닫기',
 }: DialogProps) {
   const generatedId = useId().replaceAll(':', '');
@@ -86,7 +88,7 @@ export function Dialog({
     <dialog
       aria-describedby={description ? `orda-dialog-description-${generatedId}` : undefined}
       aria-labelledby={`orda-dialog-title-${generatedId}`}
-      className="orda-dialog"
+      className={className ? `orda-dialog ${className}` : 'orda-dialog'}
       onCancel={handleCancel}
       onClick={handleBackdropClick}
       onKeyDown={handleKeyDown}
