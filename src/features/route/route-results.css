@@ -52,6 +52,31 @@
   padding: 1rem 1.125rem 1.25rem;
 }
 
+.route-results-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.route-results-actions--with-save {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.route-results-actions > .orda-button,
+.route-results-actions__save {
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+  padding-inline: 0.5rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.route-save-course-action__form {
+  display: grid;
+  gap: 1rem;
+}
+
 .route-candidate.orda-card {
   min-width: 0;
   padding: 0.625rem;
@@ -256,6 +281,23 @@
   max-height: calc(100dvh - 2rem);
   margin: auto;
   border-radius: 1.25rem;
+}
+
+.orda-dialog.route-save-course-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: min(90dvh, 52rem);
+  margin: auto;
+}
+
+@media (max-width: 480px) {
+  .orda-dialog.route-save-course-dialog {
+    width: calc(100vw - 2rem);
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    border-radius: var(--radius-input);
+  }
 }
 
 .route-edit-dialog .orda-dialog__surface {
