@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import addIcon from '@/assets/course/course-add.svg';
@@ -9,10 +10,20 @@ import { MyCourseCard } from './MyCourseCard';
 
 interface MyCoursesPanelProps {
   state: ReturnType<typeof useMyCoursesState>;
+  onExport: (courseId: string) => void;
+  onDelete: (courseId: string) => void;
+  deletePending: boolean;
 }
 
-export function MyCoursesPanel({ state }: MyCoursesPanelProps) {
+export function MyCoursesPanel({ state, onExport, onDelete, deletePending }: MyCoursesPanelProps) {
   const navigate = useNavigate();
+  const [choosing, setChoosing] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  function toggle(id: string) {
+    setSelected((ids) =>
+      ids.includes(id) ? ids.filter((item) => item !== id) : ids.length < 2 ? [...ids, id] : ids,
+    );
+  }
 
   return (
     <div className="my-courses-panel">
@@ -89,15 +100,62 @@ export function MyCoursesPanel({ state }: MyCoursesPanelProps) {
             <p>
               전체 <strong>{state.totalElements}</strong>
             </p>
+            {choosing ? (
+              <div className="compare-actions">
+                <Button
+                  size="sm"
+                  variant="quiet"
+                  onClick={() => {
+                    setChoosing(false);
+                    setSelected([]);
+                  }}
+                >
+                  취소
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={selected.length !== 2}
+                  onClick={() =>
+                    navigate(
+                      '/my-courses/compare?' +
+                        new URLSearchParams(selected.map((id) => ['id', id])),
+                    )
+                  }
+                >
+                  선택한 코스 비교 ({selected.length}/2)
+                </Button>
+              </div>
+            ) : (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={state.totalElements < 2}
+                onClick={() => setChoosing(true)}
+              >
+                코스 비교
+              </Button>
+            )}
           </div>
           {state.courses.length ? (
             <div className="my-courses-grid">
               {state.courses.map((course) => (
                 <MyCourseCard
+                  selection={
+                    choosing
+                      ? {
+                          checked: selected.includes(course.courseId),
+                          disabled: selected.length === 2 && !selected.includes(course.courseId),
+                          toggle: () => toggle(course.courseId),
+                        }
+                      : undefined
+                  }
                   course={course}
                   detailHref={state.getDetailHref(course.courseId)}
                   editHref={state.getEditHref(course.courseId)}
                   key={course.courseId}
+                  onExport={() => onExport(course.courseId)}
+                  onDelete={() => onDelete(course.courseId)}
+                  deletePending={deletePending}
                 />
               ))}
             </div>

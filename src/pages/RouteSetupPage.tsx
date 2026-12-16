@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ComparisonBaseline } from '@/features/route/components/ComparisonBaseline';
+import { readSelection } from '@/features/route/routeComparison';
+import { useComparisonBaselineLayer } from '@/features/route/hooks/useComparisonBaselineLayer';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { createEmpty, extendCoordinate, isEmpty } from 'ol/extent.js';
 import { transformExtent } from 'ol/proj.js';
@@ -71,6 +74,8 @@ function toRoutePlace(item: KeyPlaceItem): RoutePlace | null {
 export function RouteSetupPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const comparisonBase = readSelection(searchParams.get('first'));
+  const baseline = useComparisonBaselineLayer(searchParams.get('first'));
   const mountainId = searchParams.get('mountainId');
   const fallbackMountain = MOUNTAIN_MOCKS.find((mountain) => mountain.id === mountainId);
   const usesApiMountain = mountainId !== null && !fallbackMountain;
@@ -147,6 +152,7 @@ export function RouteSetupPage() {
 
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const skipNextFocusedPlaceCenterRef = useRef(false);
+  const panelSurfaceRef = useRef<HTMLElement>(null);
 
   const [mapController, setMapController] = useState<MapController | null>(null);
 
@@ -206,8 +212,8 @@ export function RouteSetupPage() {
   const serviceAreaLayer = useMountainServiceAreaLayer(serviceAreaQuery.data);
 
   const layers = useMemo(
-    () => [serviceAreaLayer, keyPlaceLayer, markerLayer],
-    [keyPlaceLayer, markerLayer, serviceAreaLayer],
+    () => [serviceAreaLayer, keyPlaceLayer, baseline.layer, markerLayer],
+    [keyPlaceLayer, markerLayer, serviceAreaLayer, baseline.layer],
   );
 
   const serviceAreaStatus =
@@ -232,16 +238,19 @@ export function RouteSetupPage() {
             : null;
 
   const focusedPlace = state.pendingPlace ?? state.origin ?? state.destination;
+  const isChoosingLocation = Boolean(
+    state.searchRole || state.pendingPlace || state.isMapSelectionMode,
+  );
 
   function goBack() {
-    if (state.searchRole || state.pendingPlace || state.isMapSelectionMode) {
+    if (isChoosingLocation) {
       state.closeSearch();
     } else if (state.step === 'conditions') {
       state.setStep('difficulty');
     } else if (state.step === 'difficulty') {
       state.setStep('locations');
     } else {
-      navigate('/mountains');
+      navigate(comparisonBase?.href ?? '/mountains');
     }
   }
 
@@ -257,10 +266,10 @@ export function RouteSetupPage() {
   }, [focusedPlace, mapController]);
 
   useEffect(() => {
-    if (!focusedPlace && selectedMountainCoordinates) {
+    if (!focusedPlace && !baseline.extent && selectedMountainCoordinates) {
       mapController?.centerOn(selectedMountainCoordinates, 14);
     }
-  }, [focusedPlace, mapController, selectedMountainCoordinates]);
+  }, [focusedPlace, mapController, selectedMountainCoordinates, baseline.extent]);
 
   useEffect(() => {
     if (
@@ -282,6 +291,7 @@ export function RouteSetupPage() {
   return (
     <div className="route-setup-page">
       <MapPageLayout
+        mobileChatPlacement="below-header"
         header={
           <>
             <div className="route-setup-mobile-header">
@@ -303,13 +313,15 @@ export function RouteSetupPage() {
           </>
         }
         mapContainerRef={mapContainerRef}
+        panelSurfaceRef={panelSurfaceRef}
         mapContent={
           canConfigure ? (
             <>
               <OpenLayersMap
                 additionalLayers={layers}
-                initialCenter={areaExtent ? null : selectedMountainCoordinates}
-                initialExtent={areaExtent}
+                initialCenter={baseline.extent || areaExtent ? null : selectedMountainCoordinates}
+                initialExtent={baseline.extent ?? areaExtent}
+                fitObstructionRef={panelSurfaceRef}
                 onMapClick={(coordinate) => {
                   if (!canConfigure || state.step !== 'locations') return;
 
@@ -383,6 +395,7 @@ export function RouteSetupPage() {
               className="route-setup-gate"
               disabled={!canConfigure}
             >
+              {comparisonBase && <ComparisonBaseline choice={comparisonBase} />}
               <RouteSetupPanel
                 onRetryPlaceOptions={() => {
                   void keyPlacesQuery.refetch();
@@ -395,13 +408,20 @@ export function RouteSetupPage() {
           </>
         }
         panelFooter={
-          <fieldset
-            aria-label="코스 설정 단계 이동"
-            className="route-setup-gate"
-            disabled={!canConfigure}
-          >
-            <RouteSetupFooter state={state} />
-          </fieldset>
+          <div aria-label="코스 설정 단계 이동" role="group">
+            <RouteSetupFooter
+              disabled={!canConfigure}
+              locationBackLabel={
+                isChoosingLocation
+                  ? '지점 선택 닫기'
+                  : comparisonBase
+                    ? '첫 번째 결과로'
+                    : '산 선택으로'
+              }
+              onBack={goBack}
+              state={state}
+            />
+          </div>
         }
         panelCloseText="접기"
         panelLabel="코스 탐색 설정"

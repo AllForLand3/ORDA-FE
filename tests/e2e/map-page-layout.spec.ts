@@ -244,9 +244,7 @@ test('3D 지도 버튼은 위성지도 버튼과 동일한 hover 색상을 사�
 
   await terrainButton.hover();
 
-  await expect
-    .poll(() => terrainButton.evaluate(readColors))
-    .toEqual(satelliteHoverColors);
+  await expect.poll(() => terrainButton.evaluate(readColors)).toEqual(satelliteHoverColors);
 });
 
 test('현재 위치는 클릭할 때만 요청하고 성공·좌표 누락·권한 거부를 처리한다', async ({ page }) => {

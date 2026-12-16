@@ -12,6 +12,7 @@ export interface MapPageLayoutProps {
   mapContainerRef?: Ref<HTMLDivElement>;
   mapControls?: ReactNode;
   mapLabel?: string;
+  mobileChatPlacement?: 'header' | 'below-header';
   onPanelOpenChange?: (isOpen: boolean) => void;
   mobilePanelResizable?: boolean;
   mobilePanelSwipeToClose?: boolean;
@@ -33,6 +34,7 @@ export function MapPageLayout({
   mapContainerRef,
   mapControls,
   mapLabel = '지도 영역',
+  mobileChatPlacement,
   onPanelOpenChange,
   mobilePanelResizable = false,
   mobilePanelSwipeToClose = false,
@@ -59,6 +61,7 @@ export function MapPageLayout({
   return (
     <div
       className={`orda-map-layout${bottomNavigation ? ' orda-map-layout--with-bottom-navigation' : ''}`}
+      data-mobile-chat-placement={mobileChatPlacement}
     >
       {header ? <header className="orda-map-layout__header">{header}</header> : null}
 

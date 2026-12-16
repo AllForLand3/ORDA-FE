@@ -29,6 +29,10 @@ function toCourseDetailResponse(course: MockMyCourse): CourseDetailResponse {
     lengthM: course.distanceM,
     estimatedSteps: course.estimatedSteps,
     stepLengthM: course.stepLengthM,
+    estTimeMin: course.durationMinutes,
+    estimatedCaloriesKcal: course.estimatedCaloriesKcal,
+    calorieWeightKg: course.calorieWeightKg,
+    calorieMet: course.calorieMet,
   };
 }
 
@@ -135,8 +139,10 @@ export function useCourseDetailState(editing = false) {
         ? getCourseDetailError(query.error)
         : null;
 
+  const course = error ? undefined : (mockDetail ?? query.data?.course);
+
   return {
-    course: error ? undefined : (mockDetail ?? query.data?.course),
+    course,
     snapshot: mockDetail ? undefined : query.data,
     isUnavailable: Boolean(error),
     errorTitle: error?.title ?? '',
@@ -149,10 +155,12 @@ export function useCourseDetailState(editing = false) {
     backHref,
     editHref,
     error,
-    isExportOpen: Boolean(mockDetail) && params.get('export') === '1',
 
     isLoading: !mockDetail && !invalidId && query.isPending,
     isFetching: query.isFetching,
+
+    // 분석 완료 후 코스 상세와 ETag를 함께 다시 조회한다.
+    refreshCourse: query.refetch,
 
     retry: () => {
       if (isMockPreviewError) {
@@ -168,18 +176,6 @@ export function useCourseDetailState(editing = false) {
       }
 
       void query.refetch();
-    },
-
-    setExportOpen: (open: boolean) => {
-      setParams(
-        (current) => {
-          const next = new URLSearchParams(current);
-          if (open) next.set('export', '1');
-          else next.delete('export');
-          return next;
-        },
-        { replace: true },
-      );
     },
 
     setTab: (value: string) => {

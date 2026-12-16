@@ -10,6 +10,7 @@ import {
 } from '../mocks/facilities';
 
 import { CourseNearbyFacilities } from './CourseNearbyFacilities';
+import type { NearbyFilter } from '../config/nearbyPlaces';
 import type { CourseNearbySummary, NearbyPlace } from '../hooks/useCourseNearby';
 
 interface NearbyFacilitiesPanelProps {
@@ -18,6 +19,9 @@ interface NearbyFacilitiesPanelProps {
   nearby?: UseQueryResult<CourseNearbySummary>;
   selectedPlaceKey?: string | null;
   onSelectPlace?: (place: NearbyPlace) => void;
+  /** 지도 마커와 함께 쓰는 분류 필터(useNearbyFilter). 실제 조회 결과에만 적용한다. */
+  filter?: NearbyFilter;
+  onFilterChange?: (filter: NearbyFilter) => void;
 }
 
 const FACILITY_FILTERS = [
@@ -36,6 +40,8 @@ export function NearbyFacilitiesPanel({
   nearby,
   selectedPlaceKey,
   onSelectPlace,
+  filter,
+  onFilterChange,
 }: NearbyFacilitiesPanelProps) {
   const [preview, setPreview] = useState('sample');
   const [facilityFilter, setFacilityFilter] = useState<FacilityFilter>('전체');
@@ -115,6 +121,8 @@ export function NearbyFacilitiesPanel({
     return (
       <CourseNearbyFacilities
         candidateName={candidateName}
+        filter={filter}
+        onFilterChange={onFilterChange}
         onSelectPlace={onSelectPlace}
         query={nearby}
         selectedKey={selectedPlaceKey}

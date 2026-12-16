@@ -15,7 +15,7 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   reporter: 'html',
   use: {
-    baseURL: 'http://127.0.0.1:5173',
+    baseURL: 'http://127.0.0.1:5184',
     trace: 'on-first-retry',
   },
   projects: [
@@ -25,8 +25,15 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'pnpm dev --host 127.0.0.1',
-    url: 'http://127.0.0.1:5173',
-    reuseExistingServer: !process.env.CI,
+    command: 'pnpm exec vite --host 127.0.0.1 --port 5184 --strictPort',
+    url: 'http://127.0.0.1:5184',
+    reuseExistingServer: false,
+    // 일반 UI 테스트에는 개인 분석 설정과 기존 개발 서버를 사용하지 않는다.
+    // 분석 기능은 playwright.analysis.config.ts의 고정 조건으로 별도 검증한다.
+    env: {
+      VITE_API_BASE_URL: '/api',
+      VITE_TERRAIN_DEM_ID: '',
+      VITE_TERRAIN_SAMPLE_INTERVAL_M: '',
+    },
   },
 });

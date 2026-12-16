@@ -2,40 +2,10 @@ import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import { ROUTE_PLACE_MOCKS } from '../mocks/route-setup';
-import type { RoutePriority } from '../mocks/route-setup';
+import { readPriorityConditions, getPriorityConditionLabel } from '../routeComparison';
 import type { RouteSearchCandidateView } from '../types/route-candidate-view';
-import type {
-  RouteSearchCandidate,
-  RouteSearchPriorityCondition,
-  RouteSearchRequest,
-} from '../types/route-search';
+import type { RouteSearchCandidate, RouteSearchRequest } from '../types/route-search';
 import { useRouteSearch } from './useRouteSearch';
-
-const PRIORITY_CONDITION_LABELS: Readonly<Record<string, string>> = {
-  DIST_FIRST: '거리 우선',
-  GENTLE_SLOPE: '완만한 경사',
-};
-
-const PRIORITY_CONDITION_NAMES: Readonly<Record<string, string>> = {
-  DIST_FIRST: '거리 우선 경로',
-  GENTLE_SLOPE: '완만한 경사 경로',
-};
-
-// 코스 탐색 설정 화면의 탐색 기준 중 서버 탐색에 반영되는 것만 서버 코드로 옮긴다.
-const PRIORITY_CONDITIONS: Readonly<Partial<Record<RoutePriority, RouteSearchPriorityCondition>>> =
-  {
-    distance: 'DIST_FIRST',
-    'gentle-slope': 'GENTLE_SLOPE',
-  };
-
-function readPriorityConditions(value: string | null): RouteSearchPriorityCondition[] {
-  const conditions = new Set<RouteSearchPriorityCondition>();
-  for (const token of (value ?? '').split(',')) {
-    const condition = PRIORITY_CONDITIONS[token as RoutePriority];
-    if (condition) conditions.add(condition);
-  }
-  return [...conditions];
-}
 
 function readId(value: string | null) {
   const trimmed = value?.trim();
@@ -61,20 +31,22 @@ export function useRouteSearchRequest(): RouteSearchRequest | null {
   }, [endNodeId, mountainId, priorities, startNodeId]);
 }
 
-function toCandidateView(candidate: RouteSearchCandidate): RouteSearchCandidateView {
-  const priorityLabel =
-    PRIORITY_CONDITION_LABELS[candidate.priorityCondition] ?? candidate.priorityCondition;
+export function toCandidateView(candidate: RouteSearchCandidate): RouteSearchCandidateView {
+  const priorityLabel = getPriorityConditionLabel(candidate.priorityCondition);
 
   return {
     id: `rank-${candidate.rank}`,
     source: 'api',
     rank: candidate.rank,
-    name: PRIORITY_CONDITION_NAMES[candidate.priorityCondition] ?? `${priorityLabel} 경로`,
+    name: `${priorityLabel} 경로`,
     priorityLabel,
     distanceM: candidate.lengthM,
     durationMinutes: candidate.estTimeMin,
     estimatedSteps: candidate.estimatedSteps ?? null,
     stepLengthM: candidate.stepLengthM ?? null,
+    estimatedCaloriesKcal: candidate.estimatedCaloriesKcal ?? null,
+    calorieWeightKg: candidate.calorieWeightKg ?? null,
+    calorieMet: candidate.calorieMet ?? null,
     ascentM: candidate.ascentM,
   };
 }
@@ -104,7 +76,7 @@ export function useRouteSearchResultsState(request: RouteSearchRequest) {
     status === 'ready'
       ? requestedConditions
           .filter((condition) => !candidates.some((item) => item.priorityCondition === condition))
-          .map((condition) => PRIORITY_CONDITION_LABELS[condition] ?? condition)
+          .map(getPriorityConditionLabel)
       : [];
   const tabParam = params.get('tab');
   const tab = tabParam === 'terrain' || tabParam === 'facilities' ? tabParam : 'compare';

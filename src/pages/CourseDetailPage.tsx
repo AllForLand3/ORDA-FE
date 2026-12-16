@@ -12,6 +12,8 @@ import {
   terrainAnalysisConfig,
   useTerrainAnalysis,
   useCourseNearby,
+  parseNearbyFeatureId,
+  useNearbyFilter,
   useNearbyPlacesLayer,
 } from '@/features/analysis';
 
@@ -30,7 +32,7 @@ import {
 
 import { MapControls, OpenLayersMap } from '@/features/map';
 import type { MapController } from '@/features/map';
-import { CourseExportDialog, RouteEditDialog } from '@/features/route';
+import { RouteEditDialog } from '@/features/route';
 
 import '@/features/analysis/analysis.css';
 import '@/features/course/components/my-courses.css';
@@ -53,8 +55,13 @@ function CourseDetailWorkspace() {
   const state = useCourseDetailState();
   const location = useLocation();
 
+  const refreshCourse = state.refreshCourse;
+
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRegionRef = useRef<HTMLElement>(null);
+
+  // 같은 분석 완료 결과로 상세 재조회를 반복하지 않는다.
+  const lastCourseRefreshKeyRef = useRef<string | null>(null);
 
   const [controller, setController] = useState<MapController | null>(null);
   const [isEditOpen, setEditOpen] = useState(false);
@@ -73,12 +80,22 @@ function CourseDetailWorkspace() {
     setSelectedPlaceKey(place.key);
     if (place.coordinates) controller?.centerOn(place.coordinates, NEARBY_PLACE_ZOOM);
   };
+  // 지도 마커를 누르면 목록 항목을 강조한다. 숫자 묶음을 누르면 대표 항목으로 확대해 묶음을 푼다.
+  const selectPlaceFeature = (featureId: string) => {
+    const { placeKey, isCluster } = parseNearbyFeatureId(featureId);
+    const place = isCluster ? nearby.data?.places.find((item) => item.key === placeKey) : undefined;
+    if (place) selectPlace(place);
+    else setSelectedPlaceKey(placeKey);
+  };
   // 주변 시설 탭에서만 시설 위치를 지도에 표시한다.
+  // 목록 분류 필터와 지도 마커가 같은 필터를 쓴다.
+  const [nearbyFilter, setNearbyFilter] = useNearbyFilter();
   const nearbyLayer = useNearbyPlacesLayer(
     state.tab === 'facilities' && nearby.isSuccess && !nearby.isFetching
       ? nearby.data.places
       : undefined,
     selectedPlaceKey,
+    nearbyFilter,
   );
   // 지도는 레이어 배열이 바뀌면 다시 만들어지므로, 고정된 레이어 객체로 배열을 유지한다.
   const mapLayers = useMemo(
@@ -98,6 +115,39 @@ function CourseDetailWorkspace() {
       : null;
 
   const analysis = useTerrainAnalysis(currentUser?.userId, conditions);
+
+  useEffect(() => {
+    const result = analysis.result;
+
+    // 현재 조건의 완료 결과가 있을 때만 실제 코스 상세를 재조회한다.
+    if (state.isMock || !currentUser?.userId || analysis.phase !== 'done' || result === null) {
+      return;
+    }
+
+    const refreshKey = JSON.stringify([
+      currentUser.userId,
+      result.courseId,
+      result.revNo,
+      result.demId,
+      result.sampleIntervalM,
+      result.analysisId,
+      result.completedAt,
+    ]);
+
+    if (lastCourseRefreshKeyRef.current === refreshKey) {
+      return;
+    }
+
+    // 재조회로 다시 렌더링되기 전에 기록해 중복 요청을 막는다.
+    lastCourseRefreshKeyRef.current = refreshKey;
+
+    void refreshCourse({
+      // 분석 완료 전에 시작한 상세 요청이 있다면 취소하고 새로 조회한다.
+      cancelRefetch: true,
+      // 실패는 기존 코스 상세 오류 화면과 재시도 버튼에서 처리한다.
+      throwOnError: false,
+    });
+  }, [currentUser?.userId, state.isMock, analysis.phase, analysis.result, refreshCourse]);
 
   useEffect(() => {
     if (location.hash === '#course-detail-map') {
@@ -120,6 +170,9 @@ function CourseDetailWorkspace() {
         lengthM={course.lengthM}
         estimatedSteps={course.estimatedSteps}
         stepLengthM={course.stepLengthM}
+        estimatedCaloriesKcal={course.estimatedCaloriesKcal}
+        calorieWeightKg={course.calorieWeightKg}
+        calorieMet={course.calorieMet}
         phase={analysis.phase}
         result={analysis.result}
         configured={terrainAnalysisConfig !== null}
@@ -168,14 +221,6 @@ function CourseDetailWorkspace() {
               </Button>
             )}
 
-            <Button
-              disabled={!state.mockCourse}
-              onClick={() => state.setExportOpen(true)}
-              size="sm"
-              variant="secondary"
-            >
-              내보내기
-            </Button>
             <Button
               disabled={state.isUnavailable || !state.snapshot?.etag || deletion.pending}
               size="sm"
@@ -242,7 +287,7 @@ function CourseDetailWorkspace() {
                     initialCenter={null}
                     initialExtent={courseLayer.extent}
                     onControllerChange={setController}
-                    onFeatureClick={setSelectedPlaceKey}
+                    onFeatureClick={selectPlaceFeature}
                     targetRef={targetRef}
                   />
                 </div>
@@ -290,16 +335,15 @@ function CourseDetailWorkspace() {
                 ) : state.tab === 'facilities' ? (
                   <NearbyFacilitiesPanel
                     candidateName={course.courseName}
+                    filter={nearbyFilter}
                     nearby={nearby}
+                    onFilterChange={setNearbyFilter}
                     onSelectPlace={selectPlace}
                     selectedPlaceKey={selectedPlaceKey}
                   />
                 ) : null
               }
             />
-            {!state.isMock ? (
-              <p className="my-courses-demo-note">내보내기는 아직 제공하지 않습니다.</p>
-            ) : null}
           </section>
         </main>
       ) : (
@@ -315,9 +359,6 @@ function CourseDetailWorkspace() {
           candidate={{ name: state.mockCourse.name, memo: state.mockCourse.description }}
           onClose={() => setEditOpen(false)}
         />
-      ) : null}
-      {state.mockCourse && state.isExportOpen ? (
-        <CourseExportDialog courseName={state.mockCourse.name} onOpenChange={state.setExportOpen} />
       ) : null}
     </div>
   );

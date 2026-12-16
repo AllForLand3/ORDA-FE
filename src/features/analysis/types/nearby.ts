@@ -21,6 +21,8 @@ export interface NearbySpot {
   sourceClass: string | null;
   detail: string | null;
   distanceM: number;
+  /** 경로 시작점에서 가장 가까운 경로 위치까지의 경로상 거리(m), ORDA-BE#79. 이전 응답에는 없다. */
+  distanceFromStartM?: number | null;
   matchDistanceM: number | null;
   verifyStatus: VerifyStatus;
   tags: SpotTag[];
@@ -42,6 +44,8 @@ export interface NearbyFacility {
   name: string | null;
   address: string | null;
   distanceM: number;
+  /** 경로 시작점에서 가장 가까운 경로 위치까지의 경로상 거리(m), ORDA-BE#79. 이전 응답에는 없다. */
+  distanceFromStartM?: number | null;
   locationBasis: LocationBasis;
   verifyStatus: VerifyStatus;
   geometry: PointGeometry;
@@ -90,6 +94,17 @@ export interface FacilitySource {
   provider: string | null;
   baseDate: string | null;
   collectDate: string | null;
+}
+
+/** BE I-03 상세지점 상세 응답 중 화면에서 쓰는 값. 태그에는 검수 제외(REJECTED)도 포함된다. */
+export interface TrailSpotDetailResponse {
+  spotId: string;
+  sourceClass: string | null;
+  detail: string | null;
+  /** 원본 자료의 기타 메모. */
+  etc: string | null;
+  verifyStatus: VerifyStatus;
+  tags: SpotTag[];
 }
 
 export interface FacilityDetailResponse {

@@ -7,7 +7,11 @@ import { Stroke, Style } from 'ol/style.js';
 
 import type { CourseGeometry } from '../types/course';
 
-export function useCourseLayer(geometry: CourseGeometry | undefined) {
+export function useCourseLayer(
+  geometry: CourseGeometry | undefined,
+  color = '#075c47',
+  dashed = false,
+) {
   return useMemo(() => {
     if (
       geometry?.type !== 'LineString' ||
@@ -37,11 +41,13 @@ export function useCourseLayer(geometry: CourseGeometry | undefined) {
     const source = new VectorSource({ features: [new Feature(projected)] });
     const layer = new VectorLayer({
       source,
-      style: new Style({ stroke: new Stroke({ color: '#075c47', width: 4 }) }),
+      style: new Style({
+        stroke: new Stroke({ color, width: 4, lineDash: dashed ? [9, 6] : undefined }),
+      }),
       zIndex: 10,
     });
 
     // 지도 생성·해제와 레이어 연결은 공통 OpenLayersMap이 담당한다.
     return { layers: [layer], extent: projected.getExtent() };
-  }, [geometry]);
+  }, [geometry, color, dashed]);
 }

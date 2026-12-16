@@ -168,7 +168,7 @@ test('지도 선택 좌표를 스냅해 노드 ID로 경로를 탐색하고 결�
   await page.getByRole('button', { name: /거리 우선/ }).click();
   await page.getByRole('button', { name: /쉼터/ }).click();
   await expect(
-    page.getByRole('note').filter({ hasText: '수준, 비교 정보는 아직 탐색에 반영되지 않아요' }),
+    page.getByRole('note').filter({ hasText: '선택한 탐색 기준으로 경로를 찾아요.' }),
   ).toBeVisible();
 
   const searchButton = page.getByRole('button', { name: '맞춤 경로 탐색하기' });

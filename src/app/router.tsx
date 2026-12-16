@@ -1,4 +1,3 @@
-
 import { createBrowserRouter } from 'react-router-dom';
 
 import { ProtectedRoute, PublicOnlyRoute } from '@/features/auth';
@@ -53,12 +52,24 @@ export const router = createBrowserRouter([
         element: <RouteSetupPage />,
       },
       {
+        path: '/routes/compare',
+        lazy: async () => ({
+          Component: (await import('@/pages/RouteComparePage')).RouteComparePage,
+        }),
+      },
+      {
         path: '/routes/results',
         element: <RouteResultsPage />,
       },
       {
         path: '/my-courses',
         element: <MyCoursesPage />,
+      },
+      {
+        path: '/my-courses/compare',
+        lazy: async () => ({
+          Component: (await import('@/pages/CourseComparePage')).CourseComparePage,
+        }),
       },
       {
         path: '/my-courses/import',

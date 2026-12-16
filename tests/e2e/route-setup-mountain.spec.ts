@@ -85,10 +85,51 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
+test('데스크톱에서 산을 다시 선택하면 이전 산의 지점과 탐색 조건을 전달하지 않는다', async ({
+  page,
+}) => {
+  const otherMountain = {
+    ...mountain,
+    mountainId: '43',
+    mountainName: '관악산',
+    geometry: { type: 'Point', coordinates: [126.963, 37.445] },
+  };
+  await page.route('**/api/mountains/42', (route) => route.fulfill({ json: mountain }));
+  await page.route('**/api/mountains/43', (route) => route.fulfill({ json: otherMountain }));
+  await page.route('**/api/mountains/43/key-places', (route) =>
+    route.fulfill({ json: { mountainId: '43', items: [] } }),
+  );
+  await page.route('**/api/mountains?*', (route) =>
+    route.fulfill({
+      json: {
+        items: [mountain, otherMountain],
+        page: 0,
+        size: 10,
+        totalElements: 2,
+        totalPages: 1,
+      },
+    }),
+  );
+
+  await page.goto(`/routes/setup?mountainId=42&${apiConditions}`);
+  await expect(page.getByRole('button', { name: /북한산성탐방지원센터 방면/ })).toBeVisible();
+  for (const nextMountain of [mountain, otherMountain]) {
+    await page.getByRole('button', { name: '산 선택으로' }).click();
+    await page.locator('.mountain-card').filter({ hasText: nextMountain.mountainName }).click();
+    await page.getByRole('button', { name: '코스 탐색 설정' }).click();
+    await expect(page).toHaveURL(`/routes/setup?mountainId=${nextMountain.mountainId}`);
+    await expect(page.getByRole('button', { name: '출발지를 검색해주세요' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '도착지를 검색해주세요' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /다음/ })).toBeDisabled();
+  }
+});
+
 async function expectSetupBlocked(page: Page) {
   for (const name of ['코스 설정 입력', '코스 설정 단계 이동']) {
-    const controls = page.getByRole('group', { name, exact: true }).locator('button, input');
-    expect(await controls.count()).toBeGreaterThan(0);
+    const controls = page
+      .getByRole('group', { name, exact: true })
+      .locator('button:not(.route-setup-footer__location-back), input');
+    await expect(controls.first()).toBeAttached();
     for (const control of await controls.all()) await expect(control).toBeDisabled();
   }
 }

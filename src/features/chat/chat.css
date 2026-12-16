@@ -3,6 +3,7 @@
   --chat-launcher-size: 56px;
   --chat-launcher-bottom: max(20px, env(safe-area-inset-bottom, 0px));
   --chat-gap: 12px;
+  --chat-bottom-navigation-height: 0px;
 }
 
 .chat-assistant__launcher {
@@ -207,7 +208,58 @@
 
 @media (max-width: 47.999rem) {
   body:has(.orda-map-layout--with-bottom-navigation) .chat-assistant {
-    --chat-launcher-bottom: calc(5rem + env(safe-area-inset-bottom, 0px) + 20px);
+    --chat-bottom-navigation-height: calc(
+      var(--chat-bottom-navigation-size, 5rem) + env(safe-area-inset-bottom, 0px)
+    );
+    --chat-launcher-bottom: calc(var(--chat-bottom-navigation-height) + 20px);
+  }
+
+  body:has([data-mobile-chat-placement='header']) .chat-assistant {
+    --chat-bottom-navigation-size: 5.25rem;
+  }
+
+  body:has([data-mobile-chat-placement='header']) .chat-assistant__panel {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+
+  body:has([data-mobile-chat-placement='header']) .chat-assistant__messages {
+    min-block-size: 6rem;
+  }
+
+  body:has([data-mobile-chat-placement]) .chat-assistant {
+    --chat-launcher-size: 44px;
+    --chat-launcher-top: max(0.75rem, env(safe-area-inset-top, 0px));
+  }
+
+  body:has([data-mobile-chat-placement]) .chat-assistant__launcher {
+    top: var(--chat-launcher-top);
+    right: calc(50% - var(--chat-launcher-size) / 2);
+    bottom: auto;
+  }
+
+  body:has([data-mobile-chat-placement='below-header']) .chat-assistant {
+    --chat-launcher-top: calc(max(0.75rem, env(safe-area-inset-top, 0px)) + 6.5rem);
+  }
+
+  body:has([data-mobile-chat-placement='below-header']) .chat-assistant__launcher {
+    right: auto;
+    left: calc(max(1rem, env(safe-area-inset-left, 0px)) + 6.5rem);
+  }
+}
+
+@media (480px < width < 48rem) {
+  body:has([data-mobile-chat-placement]) .chat-assistant__panel {
+    top: calc(var(--chat-launcher-top) + var(--chat-launcher-size) + var(--chat-gap));
+    bottom: auto;
+    height: min(
+      560px,
+      calc(
+        100dvh - var(--chat-launcher-top) - var(--chat-launcher-size) - var(--chat-gap) -
+          var(--chat-bottom-navigation-height) - 16px
+      )
+    );
+    transform-origin: top center;
   }
 }
 
@@ -230,7 +282,7 @@
   }
 
   body:has(.orda-map-layout--with-bottom-navigation) .chat-assistant__panel {
-    bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+    bottom: var(--chat-bottom-navigation-height);
   }
 }
 

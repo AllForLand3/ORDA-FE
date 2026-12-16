@@ -3,36 +3,15 @@ import { courseListDetail } from '../fixtures/courseList';
 
 const coursePath = `/my-courses/${courseListDetail.courseId}`;
 
-test('Mock 상세의 편집·내보내기 모달은 디자인과 미리보기를 유지하며 서버에 저장하지 않는다', async ({
-  page,
-}) => {
-  const mutations: string[] = [];
-  const downloads: string[] = [];
-  page.on('request', (request) => {
-    if (new URL(request.url()).pathname.startsWith('/api/courses') && request.method() !== 'GET')
-      mutations.push(request.method());
-  });
-  page.on('download', (download) => downloads.push(download.suggestedFilename()));
-  await page.setViewportSize({ width: 440, height: 956 });
-  await page.goto('/my-courses/example-ridge-1');
+test('목업 상세에서 편집 미리보기를 열 수 있고 내보내기는 표시되지 않는다', async ({ page }) => {
+  await page.goto('/my-courses/example-ridge-1?export=1');
+  await expect(page.getByRole('button', { name: '내보내기', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: '다운로드 하시겠습니까?' })).toHaveCount(0);
   await page.getByRole('button', { name: '편집', exact: true }).click();
   const edit = page.getByRole('dialog', { name: /코스 편집/ });
   await expect(edit).toBeVisible();
-  const editBox = await edit.boundingBox();
   await edit.getByRole('button', { name: '코스 편집 닫기' }).click();
-  await page.getByRole('button', { name: '내보내기', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: '코스 내보내기', exact: true });
-  await expect(sheet).toBeVisible();
-  const exportBox = await sheet.boundingBox();
-  expect(exportBox?.width).toBe(editBox?.width);
-  expect(exportBox?.height).toBe(editBox?.height);
-  await expect(sheet.getByRole('radio', { name: /^GPX/ })).toBeChecked();
-  await sheet.getByRole('radio', { name: /^GeoJSON/ }).check();
-  await expect(sheet.getByRole('button', { name: '내보내기', exact: true })).toBeDisabled();
-  await sheet.getByRole('button', { name: '완료 화면 미리보기', exact: true }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  expect(mutations).toEqual([]);
-  expect(downloads).toEqual([]);
+  await expect(edit).toHaveCount(0);
 });
 
 test.beforeEach(async ({ page }) => {
@@ -127,18 +106,132 @@ test('변경 중 취소·브라우저 뒤로가기·새로고침은 유실 확�
   await expect(name).toHaveValue(courseListDetail.courseName);
 });
 
-test('미제공 내보내기는 비활성 상태이며 완료 데모나 다운로드를 제공하지 않는다', async ({
-  page,
-}) => {
-  const downloads: string[] = [];
-  page.on('download', (download) => downloads.push(download.suggestedFilename()));
-  await page.goto(coursePath);
-  await expect(page.getByRole('button', { name: '내보내기', exact: true })).toBeDisabled();
-  await expect(page.getByText('내보내기는 아직 제공하지 않습니다.')).toBeVisible();
-  await expect(page.getByRole('button', { name: '완료 화면 미리보기' })).toHaveCount(0);
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.locator('a[download], input[type="file"]')).toHaveCount(0);
-  expect(downloads).toEqual([]);
+const exportedFeature = {
+  type: 'Feature',
+  geometry: courseListDetail.geometry,
+  properties: { courseName: courseListDetail.courseName, lengthM: courseListDetail.lengthM },
+};
+
+test('저장 코스를 한 번 내려받아 가져오기에서 같은 경로로 저장한다', async ({ page }, testInfo) => {
+  const filename = '북쪽 능선.geojson';
+  let requests = 0;
+  let releaseResponse!: () => void;
+  const responseReady = new Promise<void>((resolve) => {
+    releaseResponse = resolve;
+  });
+  await page.route('**/api/courses/' + courseListDetail.courseId + '/export', async (route) => {
+    requests++;
+    expect(route.request().method()).toBe('GET');
+    expect(route.request().headers().authorization).toBe('Bearer e2e-access-token');
+    await responseReady;
+    await route.fulfill({
+      json: exportedFeature,
+      contentType: 'application/geo+json',
+      headers: {
+        'Content-Disposition':
+          'attachment; filename="course.geojson"; filename*=UTF-8\'\'' +
+          encodeURIComponent(filename),
+      },
+    });
+  });
+
+  await page.goto('/my-courses');
+  await page
+    .getByRole('article', { name: courseListDetail.courseName })
+    .getByRole('button', { name: '내보내기', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', { name: '다운로드 하시겠습니까?' });
+  await expect(dialog.getByRole('button')).toHaveText(['다운로드', '취소']);
+  const downloadEvent = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: '다운로드', exact: true }).dblclick();
+  await expect(dialog.getByRole('button', { name: '다운로드 중…' })).toBeDisabled();
+  releaseResponse();
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toBe(filename);
+  await expect(dialog).toHaveCount(0);
+  expect(requests).toBe(1);
+
+  await page.route('**/api/mountains?*', (route) =>
+    route.fulfill({
+      json: {
+        items: [{ mountainId: courseListDetail.mountainId, mountainName: '관악산' }],
+        page: 0,
+        size: 100,
+        totalElements: 1,
+        totalPages: 1,
+      },
+    }),
+  );
+  await page.route(/\/api\/courses(?:\?.*)?$/, async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    await route.fulfill({ status: 201, json: courseListDetail, headers: { ETag: '"v1"' } });
+  });
+
+  await page.setViewportSize({ width: 1512, height: 900 });
+  await page.goto('/my-courses/import');
+  const chooserEvent = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: '파일 선택', exact: true }).click();
+  const file = testInfo.outputPath(filename);
+  await download.saveAs(file);
+  await (await chooserEvent).setFiles(file);
+  await expect(page.getByText('선택한 파일: ' + filename)).toBeVisible();
+  await page.getByRole('button', { name: '코스가 속한 산', exact: true }).click();
+  await page.getByRole('option', { name: '관악산', exact: true }).click();
+  await page.getByRole('textbox', { name: '코스 이름', exact: true }).fill('다시 가져온 코스');
+  const saveRequest = page.waitForRequest(
+    (request) => new URL(request.url()).pathname === '/api/courses' && request.method() === 'POST',
+  );
+  await page.getByRole('button', { name: '등록', exact: true }).click();
+  expect((await saveRequest).postDataJSON().geometry).toEqual(courseListDetail.geometry);
+  await expect(page).toHaveURL(new RegExp(coursePath + '$'));
+});
+
+test('다운로드 실패를 안내하고 재시도 시 기본 파일명을 사용한다', async ({ page }) => {
+  let attempts = 0;
+  let downloads = 0;
+  page.on('download', () => downloads++);
+  await page.route('**/api/courses/' + courseListDetail.courseId + '/export', (route) => {
+    attempts++;
+    return attempts === 1
+      ? route.fulfill({
+          status: 404,
+          json: { status: 404, code: 'COURSE_NOT_FOUND', message: '코스를 찾을 수 없습니다.' },
+        })
+      : route.fulfill({ json: exportedFeature, contentType: 'application/geo+json' });
+  });
+  await page.goto('/my-courses');
+  await page
+    .getByRole('article', { name: courseListDetail.courseName })
+    .getByRole('button', { name: '내보내기', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', { name: '다운로드 하시겠습니까?' });
+  await dialog.getByRole('button', { name: '다운로드', exact: true }).click();
+  await expect(dialog.getByRole('alert')).toContainText('코스를 찾을 수 없어요');
+  expect(downloads).toBe(0);
+
+  const downloadEvent = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: '다시 시도' }).click();
+  expect((await downloadEvent).suggestedFilename()).toBe(
+    'course-' + courseListDetail.courseId + '.geojson',
+  );
+  expect(attempts).toBe(2);
+});
+
+test('다운로드 권한 오류는 연결 실패와 구분하고 재시도를 막는다', async ({ page }) => {
+  await page.route('**/api/courses/' + courseListDetail.courseId + '/export', (route) =>
+    route.fulfill({ status: 403, json: { status: 403, code: 'FORBIDDEN' } }),
+  );
+  await page.goto('/my-courses');
+  await page
+    .getByRole('article', { name: courseListDetail.courseName })
+    .getByRole('button', { name: '내보내기', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', { name: '다운로드 하시겠습니까?' });
+  const download = dialog.getByRole('button', { name: '다운로드', exact: true });
+  await download.click();
+  await expect(dialog.getByRole('alert')).toHaveText('이 코스를 다운로드할 권한이 없어요.');
+  await expect(download).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: '다시 시도' })).toHaveCount(0);
 });
 
 for (const viewport of [
@@ -200,7 +293,7 @@ for (const viewport of [
     await reset.click();
     await dialog.getByRole('button', { name: '초기화', exact: true }).click();
     await page.getByRole('link', { name: '코스 편집', exact: true }).click();
-    await expect(page.getByRole('button', { name: '내보내기', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: '내보내기', exact: true })).toHaveCount(0);
   });
 }
 

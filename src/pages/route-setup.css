@@ -76,17 +76,18 @@
     inset-block-end: 0;
   }
 
-  .route-setup-page .ol-attribution {
-    inset-block-start: 7.25rem;
+  .route-setup-page [data-mobile-chat-placement] .orda-map-layout__map-surface .ol-attribution {
+    inset-block-start: calc(max(0.75rem, env(safe-area-inset-top, 0px)) + 3.25rem);
     inset-block-end: auto;
-    inset-inline-start: auto;
-    inset-inline-end: 0.5rem;
+    inset-inline-start: max(1rem, env(safe-area-inset-left, 0px));
+    inset-inline-end: auto;
     max-width: calc(100% - 9rem);
   }
 
-  .route-setup-page .ol-zoom {
-    inset-block-start: 7.25rem;
+  .route-setup-page [data-mobile-chat-placement] .orda-map-layout__map-surface .ol-zoom {
+    inset-block-start: calc(max(0.75rem, env(safe-area-inset-top, 0px)) + 6.5rem);
     inset-block-end: auto;
+    inset-inline-start: max(1rem, env(safe-area-inset-left, 0px));
     flex-direction: row;
   }
 }
@@ -97,5 +98,11 @@
   }
   .route-setup-page .route-setup-desktop-header {
     display: flex;
+  }
+}
+
+@media (max-height: 36rem) and (max-width: 47.999rem) {
+  .route-setup-page .orda-responsive-panel__surface {
+    max-height: calc(100% - max(0.75rem, env(safe-area-inset-top, 0px)) - 10.25rem);
   }
 }

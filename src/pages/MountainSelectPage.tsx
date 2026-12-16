@@ -120,6 +120,7 @@ export function MountainSelectPage() {
 
   return (
     <MapPageLayout
+      mobileChatPlacement="header"
       bottomNavigation={<MountainBottomNavigation />}
       bottomNavigationLabel="산 선택 화면 내비게이션"
       header={<MountainHeader />}

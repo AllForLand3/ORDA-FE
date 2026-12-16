@@ -1,0 +1,28 @@
+﻿.comparison-baseline {
+  display: grid;
+  gap: 0.625rem;
+  margin: 0.75rem 1.125rem;
+}
+
+.comparison-baseline__cancel.orda-button {
+  width: 100%;
+  min-height: 1.625rem;
+  border-radius: 999px;
+  padding: 0.125rem 0.75rem;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.25rem;
+}
+
+.comparison-baseline__status {
+  padding: 1rem;
+  border: 1px solid var(--color-border-active);
+  border-radius: var(--radius-input);
+  background: var(--color-background-surface);
+  font-size: 0.875rem;
+}
+
+.comparison-baseline__status p {
+  margin: 0.5rem 0;
+  color: var(--color-text-secondary);
+}

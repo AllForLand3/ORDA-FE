@@ -78,6 +78,7 @@ test('뒤로가기·앞으로가기는 목록 URL의 검색어와 결과를 동�
 
 test('현재 페이지 검색을 API 필터로 보내지 않고 상세·편집 왕복에서 목록 조건을 보존한다', async ({
   page,
+  baseURL,
 }) => {
   const requests: string[] = [];
   await page.route(/\/api\/courses(?:\?.*)?$/, (route) => {
@@ -109,7 +110,7 @@ test('현재 페이지 검색을 API 필터로 보내지 않고 상세·편집 �
   );
   await page.getByRole('link', { name: '취소', exact: true }).click();
   await page.getByRole('link', { name: '내 코스 목록으로', exact: true }).click();
-  await expect(page).toHaveURL(new URL(listUrl, 'http://127.0.0.1:5173').href);
+  await expect(page).toHaveURL(new URL(listUrl, baseURL).href);
   await expect(page.getByRole('searchbox', { name: '내 코스 검색' })).toHaveValue('메모');
   await expect(page.getByRole('article')).toHaveCount(1);
   for (const request of requests)
@@ -319,6 +320,8 @@ test('잘못된 상세 ID와 명시적인 Mock 오류 미리보기를 구분한�
 });
 
 test('목록과 실제 상세는 360~1512px에서 이미지·지도·내비게이션을 표시한다', async ({ page }) => {
+  // 일곱 화면 크기에서 상세 지도까지 순차 검증한다.
+  test.setTimeout(60_000);
   await page.route('**/api/mountains?*', (route) =>
     route.fulfill({
       json: { items: [], page: 0, size: 10, totalElements: 0, totalPages: 0 },

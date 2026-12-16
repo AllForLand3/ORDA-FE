@@ -68,20 +68,27 @@ test('모바일·PC 내비게이션은 구현된 화면을 연결하고 404를 �
     if (width >= 768) {
       const myCoursesButton = page.getByRole('link', { name: '내 코스', exact: true });
       const myPageButton = page.getByRole('link', { name: '마이페이지', exact: true });
-      const defaultStyles = await Promise.all(
-        [myCoursesButton, myPageButton].map((button) =>
-          button.evaluate((element) => {
-            const style = getComputedStyle(element);
-            return {
-              backgroundColor: style.backgroundColor,
-              borderColor: style.borderColor,
-              color: style.color,
-            };
-          }),
-        ),
-      );
+      // 이전 화면에서 클릭한 위치가 새 화면의 버튼 hover로 남지 않게 한다.
+      await page.mouse.move(0, 0);
+      const readDefaultStyles = () =>
+        Promise.all(
+          [myCoursesButton, myPageButton].map((button) =>
+            button.evaluate((element) => {
+              const style = getComputedStyle(element);
+              return {
+                backgroundColor: style.backgroundColor,
+                borderColor: style.borderColor,
+                color: style.color,
+              };
+            }),
+          ),
+        );
 
-      expect(defaultStyles[0]).toEqual(defaultStyles[1]);
+      await expect(async () => {
+        const styles = await readDefaultStyles();
+        expect(styles[0]).toEqual(styles[1]);
+      }).toPass({ timeout: 5_000 });
+      const defaultStyles = await readDefaultStyles();
       await myCoursesButton.hover();
       await expect
         .poll(() =>

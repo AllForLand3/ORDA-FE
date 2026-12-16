@@ -92,6 +92,7 @@ for (const viewport of [
         });
         try {
           await page.goto(screen.path);
+          await expect(page.getByRole('main')).toBeVisible();
           await page.reload();
           await expect(page.getByRole('main')).toBeVisible();
           if (screen.key === 'course-edit') {
@@ -107,10 +108,15 @@ for (const viewport of [
             await expect(page.getByRole('article')).toHaveCount(2);
             expect(listRequests.length).toBeGreaterThan(0);
           }
-          await page.evaluate(() => document.fonts.ready);
-          expect(
-            await page.locator('body').evaluate((element) => getComputedStyle(element).fontFamily),
-          ).toContain('Pretendard');
+          // Vite의 의존성 최적화로 문서가 다시 로드되어도 새 문서의 폰트 준비를 확인한다.
+          await expect(async () => {
+            await page.evaluate(() => document.fonts.ready);
+            expect(
+              await page
+                .locator('body')
+                .evaluate((element) => getComputedStyle(element).fontFamily),
+            ).toContain('Pretendard');
+          }).toPass({ timeout: 15_000 });
           expect(
             await page.evaluate(() => document.documentElement.scrollWidth),
             screen.key,

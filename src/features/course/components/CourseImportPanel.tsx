@@ -1,5 +1,4 @@
 import { useRef } from 'react';
-import { Link } from 'react-router-dom';
 import { Button, Dialog, TextArea, TextField } from '@/components/ui';
 import { Select } from '@/components/ui/Select';
 import type { useCourseImportState } from '../hooks/useCourseImportState';
@@ -141,9 +140,9 @@ export function CourseImportPanel({ state }: { state: State }) {
       <p className="course-edit-note">
         미리보기는 파일의 경로입니다. 서비스 영역 포함 여부는 등록할 때 서버에서 확인합니다.
       </p>
-      <div className="course-edit-secondary-actions">
-        <Link to={state.backHref}>취소</Link>
-      </div>
+      <Button disabled={!state.canSave} size="lg" type="submit">
+        등록
+      </Button>
     </form>
   );
 }

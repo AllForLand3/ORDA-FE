@@ -478,14 +478,8 @@ export function RouteSetupPanel({
           <h1 className="route-setup-panel__title" id="route-setup-title">
             어떤 코스를 원하시나요?
           </h1>
-          <p className="route-setup-panel__description">
-            코스 탐색 기준과 비교 정보를 선택해주세요.
-          </p>
-
           <fieldset className="route-setup-condition-group">
-            <legend>
-              탐색 기준 <small>(현재는 거리 우선만 반영돼요)</small>
-            </legend>
+            <legend>탐색 기준</legend>
             <div className="route-setup-priorities">
               {ROUTE_PRIORITIES.map((item, index) => {
                 const selected = state.priorities.includes(item.id);
@@ -521,7 +515,7 @@ export function RouteSetupPanel({
 
           <fieldset className="route-setup-condition-group route-setup-condition-group--facilities">
             <legend>
-              비교 정보 <small>(결과에서 확인할 수 있어요)</small>
+              비교 정보 <small>(선택사항)</small>
             </legend>
             <div className="route-setup-facilities">
               {ROUTE_FACILITIES.map((item) => {
@@ -555,6 +549,9 @@ export function RouteSetupPanel({
 
 export interface RouteSetupFooterProps {
   state: RouteSetupState;
+  disabled: boolean;
+  onBack: () => void;
+  locationBackLabel: string;
 }
 
 function getLocationsBlockedReason(state: RouteSetupState) {
@@ -567,11 +564,15 @@ function getLocationsBlockedReason(state: RouteSetupState) {
   return null;
 }
 
-export function RouteSetupFooter({ state }: RouteSetupFooterProps) {
+export function RouteSetupFooter({
+  state,
+  disabled,
+  onBack,
+  locationBackLabel,
+}: RouteSetupFooterProps) {
   const navigate = useNavigate();
   const blockedReason = getLocationsBlockedReason(state);
-  const hasConditions = state.priorities.length > 0 && state.facilities.length > 0;
-  const searchHref = hasConditions ? state.searchHref : null;
+  const searchHref = !disabled && state.priorities.length > 0 ? state.searchHref : null;
 
   if (state.step === 'locations') {
     return (
@@ -581,15 +582,25 @@ export function RouteSetupFooter({ state }: RouteSetupFooterProps) {
             {blockedReason}
           </p>
         ) : null}
-        <Button
-          aria-describedby="route-setup-next-help"
-          disabled={!state.canContinueFromLocations}
-          fullWidth
-          onClick={() => state.setStep('difficulty')}
-          size="lg"
-        >
-          다음 <span aria-hidden="true">→</span>
-        </Button>
+        <div className="route-setup-footer__location-actions">
+          <Button
+            className="route-setup-footer__back route-setup-footer__location-back"
+            onClick={onBack}
+            size="lg"
+            variant="secondary"
+          >
+            <span aria-hidden="true">←</span> {locationBackLabel}
+          </Button>
+          <Button
+            aria-describedby="route-setup-next-help"
+            disabled={disabled || !state.canContinueFromLocations}
+            fullWidth
+            onClick={() => state.setStep('difficulty')}
+            size="lg"
+          >
+            다음 <span aria-hidden="true">→</span>
+          </Button>
+        </div>
         <span className="route-setup-footer__help sr-only" id="route-setup-next-help">
           출발지와 도착지를 각각 선택하면 다음 단계로 갈 수 있어요.
         </span>
@@ -601,6 +612,7 @@ export function RouteSetupFooter({ state }: RouteSetupFooterProps) {
     <div className="route-setup-footer route-setup-footer--split">
       <Button
         className="route-setup-footer__back"
+        disabled={disabled}
         onClick={() => state.setStep(state.step === 'conditions' ? 'difficulty' : 'locations')}
         size="lg"
         variant="secondary"
@@ -610,6 +622,7 @@ export function RouteSetupFooter({ state }: RouteSetupFooterProps) {
       {state.step === 'difficulty' ? (
         <Button
           className="route-setup-footer__next"
+          disabled={disabled}
           onClick={() => state.setStep('conditions')}
           size="lg"
         >
@@ -638,9 +651,9 @@ export function RouteSetupFooter({ state }: RouteSetupFooterProps) {
             ? '출발지와 도착지를 먼저 선택해주세요.'
             : !state.searchHref
               ? (blockedReason ?? '출발지와 도착지를 등산로 지점에 연결하면 탐색할 수 있어요.')
-              : hasConditions
-                ? '수준, 비교 정보는 아직 탐색에 반영되지 않아요.'
-                : '탐색 기준과 비교 정보를 각각 하나 이상 선택해주세요.'}
+              : searchHref
+                ? '선택한 탐색 기준으로 경로를 찾아요.'
+                : '탐색 기준을 하나 이상 선택해주세요.'}
         </span>
       ) : null}
     </div>

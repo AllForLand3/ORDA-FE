@@ -169,6 +169,8 @@
   justify-content: flex-end;
   align-items: center;
   gap: 1rem;
+  /* 모바일 우측 하단의 이용 안내 버튼과 편집 동작이 겹치지 않게 한다. */
+  padding-inline-end: 5rem;
 }
 .course-edit-secondary-actions a {
   display: grid;
@@ -188,6 +190,10 @@
 }
 
 @media (min-width: 48rem) {
+  .course-edit-secondary-actions {
+    padding-inline-end: 0;
+  }
+
   .course-edit-page .orda-map-layout__header {
     flex-basis: 4rem;
     min-height: 4rem;
@@ -218,5 +224,37 @@
   .course-edit-page .ol-attribution {
     inset-block-start: auto;
     inset-block-end: 0;
+  }
+}
+
+.course-import-page .orda-map-layout__map-surface .ol-zoom {
+  inset-block: auto 1rem;
+  inset-inline: 1rem auto;
+  flex-direction: column;
+}
+
+.course-import-page .orda-map-layout__map-surface .ol-attribution {
+  inset-block: auto 0.5rem;
+  inset-inline: auto 0.5rem;
+  max-width: calc(100% - 5.5rem);
+}
+
+@media (max-width: 47.999rem) {
+  .course-import-page .orda-map-layout__workspace {
+    --course-import-panel-height: clamp(
+      min(22rem, calc(100% - 8rem)),
+      calc(100% - 18.1875rem),
+      calc(100% - 8rem)
+    );
+  }
+
+  .course-import-page
+    .orda-responsive-panel[data-panel-size='expanded']
+    .orda-responsive-panel__surface {
+    height: var(--course-import-panel-height);
+  }
+
+  .course-import-page .orda-map-layout__workspace[data-panel-open='true'] .orda-map-layout__map {
+    inset-block-end: var(--course-import-panel-height);
   }
 }
